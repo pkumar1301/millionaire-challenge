@@ -142,7 +142,12 @@ button.chip:hover{background:#454c95}
 .dlg.wide .opt{grid-template-columns:repeat(2,minmax(0,1fr))}
 .lowbar{padding:6px 10px}
 .adv{width:clamp(50px,7.2vh,72px)}
-.bubble{min-height:48px;font-size:16px}
+.bubble{min-height:48px;font:400 15px/1.35 "Atkinson Hyperlegible",sans-serif;display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:start;padding:8px 12px 8px 8px}
+.bubble .bf{width:56px;height:56px;border-radius:10px;object-fit:cover;border:2px solid var(--bar)}
+.bubble .bt b{font:600 16px "Fredoka",sans-serif}.bubble .bt b span{font:400 13px "Atkinson Hyperlegible",sans-serif;color:var(--mute);margin-left:6px}
+.bubble p{margin:2px 0 4px}
+.bubble .acts{gap:6px}.bubble .btn{min-height:40px;padding:4px 14px}
+.bubble .links{margin:2px 0 4px}.bubble .fb{margin:4px 0}
 @container (max-width:900px){.dlg{width:min(560px,62%)}.dlg.wide{width:calc(100% - 20px);left:10px;right:10px}.obj{max-width:36%}}
 @container (max-width:620px){.dlg,.dlg.wide{left:8px;right:8px;width:auto;top:auto;bottom:8px;max-height:calc(100% - 16px);grid-template-columns:64px minmax(0,1fr)}.dlg.wide .opt{grid-template-columns:minmax(0,1fr)}.obj{display:none}}
 .card{background:var(--panel);border:3px solid var(--bar);border-radius:16px;padding:12px 14px}
@@ -260,7 +265,7 @@ button.chip:hover{background:#454c95}
   </div>
   <div class="lowbar">
     <div class="advs" id="advs" aria-label="Advisors"></div>
-    <button class="bubble" id="bubble" aria-label="Open current advice"></button>
+    <div class="bubble" id="bubble" role="status" aria-live="polite" aria-label="Advisor"></div>
     <div class="adv-go"><button class="btn go" id="advBtn">Advance ▶</button><small id="advWhy"></small></div>
   </div>
 </main>

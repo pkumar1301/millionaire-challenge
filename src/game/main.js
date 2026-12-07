@@ -36,7 +36,7 @@ const KEY = 'millionaire-challenge-v2';
 const newRun = () => 'run-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 let save = { schema: 2, runId: newRun(), actions: [], seen: [], log: [], views: {}, notes: '' };
 let S = E.init(), busy = false;
-const ui = { dlg: null, tab: 'W', table: false, cf: false, lastBeat: null, user: null, online: false, sync: '' };
+const ui = { bar: null, dlg: null, tab: 'W', table: false, cf: false, lastBeat: null, user: null, online: false, sync: '' };
 function rebuild() { const r = E.replay(save.actions); S = r.s; }
 function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* storage unavailable */ } scheduleSync(); }
 function load() {
@@ -126,8 +126,24 @@ function mayaWorry() {
 
 /* ================= dialogue window ================= */
 function talk(who, mood, text, body = '', opts = {}) {
-  ui.dlg = { who, mood, html: `${text ? `<p>${esc(text)}</p>` : ''}${body}`, bind: opts.bind, loc: opts.loc, wide: opts.wide };
-  if (text) logAdvice(who, text); renderDlg(); renderTop();
+  if (text) logAdvice(who, text);
+  if (opts.overlay) {
+    ui.bar = null;
+    ui.dlg = { who, mood, html: `${text ? `<p>${esc(text)}</p>` : ''}${body}`, bind: opts.bind, loc: opts.loc, wide: opts.wide };
+    renderBar(); renderDlg(); renderTop(); return;
+  }
+  // Advisor bar: anything that sends the player to the map stays out of the way of the map.
+  ui.dlg = null; renderDlg();
+  ui.bar = { who, mood, html: `${text ? `<p>${esc(text)}</p>` : ''}${body}`, bind: opts.bind };
+  renderBar(); renderTop();
+}
+function renderBar() {
+  const b = ui.bar, g = guide(S) || {};
+  if (!b) { $('bubble').innerHTML = `<img class="bf" src="${face(g.who || 'priya', g.mood || 'normal')}" alt=""><div class="bt"><b>${esc(PEOPLE[g.who || 'priya'].short)}</b><p>${esc(g.short || '')}</p></div>`; return; }
+  const p = PEOPLE[b.who];
+  $('bubble').innerHTML = `<img class="bf" src="${face(b.who, b.mood || 'normal')}" alt="${esc(p.short)}, ${MOODS[b.mood || 'normal'].toLowerCase()}"><div class="bt"><b>${esc(p.short)} <span>${esc(p.role)}</span></b>${b.html}</div>`;
+  $('bubble').querySelectorAll('[data-card]').forEach(x => { x.onclick = () => openCard(x.dataset.card); });
+  (b.bind || (() => {}))();
 }
 function logAdvice(who, text) { const k = who + ':' + text.slice(0, 70); if (!save.seen.includes(k)) { save.seen.push(k); save.log.push({ who, text, day: S.day }); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ignore */ } } }
 function renderDlg() {
@@ -155,7 +171,7 @@ const pvRow = (l, a, b) => { const d = b - a; return `<tr><td>${l}</td><td class
 function sheet(who, mood, intro, type, btn, lines, note, loc) {
   const n = E.reduce(S, { id: 'preview', type }).s;
   talk(who, mood, intro, `<table class="pv"><thead><tr><th>Preview</th><th>Now</th><th>After</th></tr></thead><tbody>${lines.map(([l, f]) => pvRow(l, f(S), f(n))).join('')}</tbody></table>${note ? `<p class="note">${esc(note)}</p>` : ''}<div class="acts"><button class="btn go" id="dC">${esc(btn)}</button><button class="btn" id="dN">Not yet</button></div>`,
-    { loc, bind: () => { $('dC').onclick = e => { e.target.disabled = true; commit(type); }; $('dN').onclick = () => { ui.dlg = null; renderDlg(); renderTop(); }; } });
+    { loc, overlay: true, bind: () => { $('dC').onclick = e => { e.target.disabled = true; commit(type); }; $('dN').onclick = () => { ui.dlg = null; renderDlg(); openGuide(); }; } });
 }
 const L = { cash: ['Bank cash', s => s.bal.cash], eq: ['Contributed equity', s => s.bal.equity], inv: ['Inventory', s => s.bal.inv], ar: ['Receivables', s => s.bal.ar], pr: ['Cumulative profit', E.profit], rev: ['Sales', s => s.bal.revenue] };
 const owner = l => ({ office: 'priya', stockroom: 'maya', production: 'mateo', dispatch: 'elena' })[l];
@@ -208,8 +224,8 @@ function coins() { const [x, y] = [PROPS.van.x, PROPS.van.y - .08]; let h = ''; 
 
 /* ================= chapter 1 concept checks ================= */
 function askWhere(extra = '') {
-  const t = `Payroll is paid and cash is ${fm(S.bal.cash)}. Harbor Greens still owes us $13,000. Where in the workshop is that money recorded? Click the spot on the map, or pick it here.`;
-  talk('priya', 'normal', t, `${extra}<div class="acts">${Object.keys(LOCS).map(l => `<button class="btn" data-w="${l}">${LOCS[l].name}</button>`).join('')}</div>`, { bind: () => document.querySelectorAll('[data-w]').forEach(b => { b.onclick = () => answerWhere(b.dataset.w); }) });
+  const t = `Payroll is paid and cash is ${fm(S.bal.cash)}. Harbor Greens still owes us $13,000. Where in the workshop is that money recorded? Click the spot in the workshop.`;
+  talk('priya', 'normal', t, extra);
 }
 function answerWhere(loc) {
   const ok = loc === 'office'; dispatch('check', { key: 'where', correct: ok }); render();
@@ -220,13 +236,13 @@ function askLate(extra = '') {
   const c = S.checks.late;
   if (c?.stage === 1) {
     return talk('priya', 'normal', '', `${extra}<p>New question. Harbor Greens pays on day 47 instead of day 37. What would the bank balance be on day 40?</p><div class="numin"><label for="qN">Cash on day 40, $</label><input id="qN" inputmode="numeric" autocomplete="off" placeholder="e.g. 50000"><button class="btn go" id="qGo">Check</button></div><div class="links"><button data-card="cash">Look at the dotted day-47 line</button></div>`,
-      { bind: () => { const go = () => { const v = parseNum($('qN').value, '$'); if (!(Math.abs(v - 41000) <= 410)) return askLate(`<div class="fb bad">Not quite. List what has happened by day 40: deposits, kits, payroll and rent. The customer’s $13,000 has not arrived yet.</div>`); dispatch('check', { key: 'late', correct: true }); finishLate('Yes: $41,000. Same profit, but $13,000 stays tied up in receivables for ten more days.'); }; $('qGo').onclick = go; $('qN').onkeydown = e => { if (e.key === 'Enter') go(); }; } });
+      { overlay: true, bind: () => { const go = () => { const v = parseNum($('qN').value, '$'); if (!(Math.abs(v - 41000) <= 410)) return askLate(`<div class="fb bad">Not quite. List what has happened by day 40: deposits, kits, payroll and rent. The customer’s $13,000 has not arrived yet.</div>`); dispatch('check', { key: 'late', correct: true }); finishLate('Yes: $41,000. Same profit, but $13,000 stays tied up in receivables for ten more days.'); }; $('qGo').onclick = go; $('qN').onkeydown = e => { if (e.key === 'Enter') go(); }; } });
   }
   const opts = [['a', 'Sales and profit for the order fall.', false], ['b', 'Cash arrives later, and receivables stay on the books ten days longer. Sales and profit are unchanged.', true], ['c', 'Inventory goes back up until the customer pays.', false], ['d', 'Both profit and cash drop immediately.', false]];
   talk('priya', 'normal', '', `${extra}<p>Suppose Harbor Greens had paid ten days later, on day 47. Which line changes?</p><div class="opts">${opts.map(o => `<button data-o="${o[0]}">${esc(o[1])}</button>`).join('')}</div><button class="btn" id="cfB" aria-pressed="${ui.cf}">${ui.cf ? 'Hide' : 'Show'} the day-47 line on the forecast</button>`,
-    { bind: () => { document.querySelectorAll('[data-o]').forEach(b => { b.onclick = () => { const o = opts.find(x => x[0] === b.dataset.o); dispatch('check', { key: 'late', correct: o[2] }); if (o[2]) return finishLate('Exactly. The sale was earned when the crates shipped on day 7. Paying later only moves the day cash arrives.'); ui.cf = true; render(); askLate(`<div class="fb bad">Not quite. Sales and profit were recorded on day 7, when the crates shipped. On the forecast, only the cash line moves, and receivables stay at $13,000 ten days longer.</div>`); }; }); $('cfB').onclick = () => { ui.cf = !ui.cf; render(); askLate(); if (ui.cf) openCard('cash'); }; } });
+    { overlay: true, bind: () => { document.querySelectorAll('[data-o]').forEach(b => { b.onclick = () => { const o = opts.find(x => x[0] === b.dataset.o); dispatch('check', { key: 'late', correct: o[2] }); if (o[2]) return finishLate('Exactly. The sale was earned when the crates shipped on day 7. Paying later only moves the day cash arrives.'); ui.cf = true; render(); askLate(`<div class="fb bad">Not quite. Sales and profit were recorded on day 7, when the crates shipped. On the forecast, only the cash line moves, and receivables stay at $13,000 ten days longer.</div>`); }; }); $('cfB').onclick = () => { ui.cf = !ui.cf; render(); askLate(); if (ui.cf) openCard('cash'); }; } });
 }
-function finishLate(t) { ui.cf = true; render(); talk('priya', 'happy', '', `<div class="fb">${esc(t)}</div><div class="acts"><button class="btn go" id="dA">Next</button></div>`, { bind: () => { $('dA').onclick = () => { ui.cf = false; openGuide(); }; } }); }
+function finishLate(t) { ui.cf = true; render(); talk('priya', 'happy', '', `<div class="fb">${esc(t)}</div><div class="acts"><button class="btn go" id="dA">Next</button></div>`, { overlay: true, bind: () => { $('dA').onclick = () => { ui.cf = false; openGuide(); }; } }); }
 
 /* ================= chapter 2: decision and concept check ================= */
 function decideOrder() {
@@ -234,10 +250,10 @@ function decideOrder() {
   const card = p => `<button class="optc" data-opt="${p.opt}"><b>${esc(E.ORDER_OPTIONS[p.opt])}</b><span class="m"><span>Profit vs declining <b>${fms(p.contribution)}</b></span><span>Cash low point <b class="${p.low < CH2.floor ? 'bad' : ''}">${fm(p.low)}</b> on day ${p.lowDay}</span><span>If Northfield pays 14 days late <b class="${p.lateLow < CH2.floor ? 'bad' : ''}">${fm(p.lateLow)}</b></span></span></button>`;
   talk('elena', 'normal', 'Pick how we take the order. Figures come from the forecast engine; nothing is committed until you choose.',
     `<p class="note">How the board scores this: up to 50 for profit relative to the best option, 30 if cash never falls below our ${fm(CH2.floor)} floor, 20 if it still holds when Northfield pays 14 days late.</p><div class="opt">${ps.map(card).join('')}</div>`,
-    { loc: 'office', wide: true, bind: () => document.querySelectorAll('[data-opt]').forEach(b => { b.onclick = () => confirmOrder(b.dataset.opt); }) });
+    { loc: 'office', wide: true, overlay: true, bind: () => document.querySelectorAll('[data-opt]').forEach(b => { b.onclick = () => confirmOrder(b.dataset.opt); }) });
 }
 function confirmOrder(opt) {
-  talk('elena', 'normal', `Confirm: ${E.ORDER_OPTIONS[opt]}?`, `<div class="acts"><button class="btn go" id="dC">Sign it</button><button class="btn" id="dN">Go back</button></div>`, { bind: () => {
+  talk('elena', 'normal', `Confirm: ${E.ORDER_OPTIONS[opt]}?`, `<div class="acts"><button class="btn go" id="dC">Sign it</button><button class="btn" id="dN">Go back</button></div>`, { overlay: true, wide: true, bind: () => {
     $('dN').onclick = () => decideOrder();
     $('dC').onclick = () => {
       const before = { ...S.bal }; const r = dispatch('chooseOrder', { opt }); if (!r || r.err) return; render(before);
@@ -250,11 +266,11 @@ function askWhy(extra = '') {
   const c = S.checks.c2why;
   if (c?.stage === 1) {
     return talk('priya', 'normal', '', `${extra}<p>Northfield pays in 45 days. If they paid in 30 days instead, how many days shorter would our cash cycle be?</p><div class="numin"><label for="qN">Days shorter</label><input id="qN" inputmode="numeric" autocomplete="off"><button class="btn go" id="qGo">Check</button></div>`,
-      { bind: () => { const go = () => { const v = parseNum($('qN').value, 'days'); if (!(Math.abs(v - 15) <= .5)) return askWhy(`<div class="fb bad">Only the collection period changes: from 45 days to 30.</div>`); dispatch('check', { key: 'c2why', correct: true }); render(); talk('priya', 'happy', '', `<div class="fb">15 days. Shorter collection means less cash tied up in receivables.</div><div class="acts"><button class="btn go" id="dA">Next</button></div>`, { bind: () => { $('dA').onclick = () => openGuide(); } }); }; $('qGo').onclick = go; $('qN').onkeydown = e => { if (e.key === 'Enter') go(); }; } });
+      { overlay: true, bind: () => { const go = () => { const v = parseNum($('qN').value, 'days'); if (!(Math.abs(v - 15) <= .5)) return askWhy(`<div class="fb bad">Only the collection period changes: from 45 days to 30.</div>`); dispatch('check', { key: 'c2why', correct: true }); render(); talk('priya', 'happy', '', `<div class="fb">15 days. Shorter collection means less cash tied up in receivables.</div><div class="acts"><button class="btn go" id="dA">Next</button></div>`, { overlay: true, bind: () => { $('dA').onclick = () => openGuide(); } }); }; $('qGo').onclick = go; $('qN').onkeydown = e => { if (e.key === 'Enter') go(); }; } });
   }
   const opts = [['a', 'Kits and wages are paid weeks before the customer pays, so a bigger order ties up more cash in inventory and receivables.', true], ['b', 'Profitable orders always lose money at first.', false], ['c', 'The bank requires a loan for any order over $50,000.', false]];
   talk('priya', 'normal', '', `${extra}<p>Northfield was profitable from day one. Why could an order like this still need outside money?</p><div class="opts">${opts.map(o => `<button data-o="${o[0]}">${esc(o[1])}</button>`).join('')}</div>`,
-    { bind: () => document.querySelectorAll('[data-o]').forEach(b => { b.onclick = () => { const o = opts.find(x => x[0] === b.dataset.o); dispatch('check', { key: 'c2why', correct: o[2] }); render(); if (o[2]) return talk('priya', 'happy', '', `<div class="fb">Exactly. Faster asset growth needs financing before the profit turns into cash.</div><div class="acts"><button class="btn go" id="dA">Next</button></div>`, { bind: () => { $('dA').onclick = () => openGuide(); } }); askWhy(`<div class="fb bad">Not quite. The profit is real; the problem is timing. Cash goes out for kits and wages before Northfield pays.</div>`); }; }) });
+    { overlay: true, bind: () => document.querySelectorAll('[data-o]').forEach(b => { b.onclick = () => { const o = opts.find(x => x[0] === b.dataset.o); dispatch('check', { key: 'c2why', correct: o[2] }); render(); if (o[2]) return talk('priya', 'happy', '', `<div class="fb">Exactly. Faster asset growth needs financing before the profit turns into cash.</div><div class="acts"><button class="btn go" id="dA">Next</button></div>`, { overlay: true, bind: () => { $('dA').onclick = () => openGuide(); } }); askWhy(`<div class="fb bad">Not quite. The profit is real; the problem is timing. Cash goes out for kits and wages before Northfield pays.</div>`); }; }) });
 }
 
 /* ================= workbook: guided and independent ================= */
@@ -532,7 +548,6 @@ function renderTop() {
   const speaking = ui.dlg?.who;
   $('advs').innerHTML = Object.keys(PEOPLE).map(k => { const p = PEOPLE[k]; const nw = !p.lock && g.who === k && speaking !== k; return `<button class="adv${p.lock ? ' lock' : ''}${speaking === k ? ' on' : ''}" data-adv="${k}" aria-label="${esc(p.short + ', ' + p.role + (p.lock ? ', ' + p.lock : '') + (nw ? ', new advice' : ''))}"><img src="${face(k)}" alt="">${nw ? '<span class="new" aria-hidden="true">New</span>' : ''}<span>${esc(p.short)}</span></button>`; }).join('');
   $('advs').querySelectorAll('[data-adv]').forEach(x => { x.onclick = () => { const p = PEOPLE[x.dataset.adv]; if (p.lock) return talk('priya', 'normal', `${p.short} is our ${p.role.toLowerCase()}. ${p.lock}.`); openGuide(x.dataset.adv); }; });
-  $('bubble').innerHTML = `${esc(g.short || '')}<small>${esc(PEOPLE[g.who || 'priya'].short)} · tap to hear more</small>`;
 }
 function render(before) {
   drawScene(); renderTop(); renderTiles(before);
@@ -581,6 +596,7 @@ function results() {
   () => { $('rK').onclick = closeM; $('rL').onclick = learningMap; if ($('rB')) $('rB').onclick = leaderboard; });
 }
 function restart(chapterOnly) {
+  ui.bar = null;
   if (chapterOnly && S.chapter === 2) { const i = save.actions.findIndex(a => a.type === 'startCh2'); save.actions = save.actions.slice(0, i + 1); }
   else { save.actions = []; save.views = {}; save.runId = newRun(); }
   persist(); Object.assign(ui, { dlg: null, cf: false, lastBeat: null }); rebuild(); closeM(); $('wb').hidden = true; render();
@@ -598,7 +614,6 @@ $('menuBtn').onclick = () => modal(`<h2 id="mTitle">Menu</h2><p class="note">${u
 });
 const ownership = () => modal(`<h2 id="mTitle">Ownership</h2>${S.holders.length ? `<table class="src"><thead><tr><th>Holder</th><th></th><th></th><th>Shares</th><th>Stake</th></tr></thead><tbody>${S.holders.map(h => `<tr><td>${esc(h.name)}</td><td></td><td></td><td class="num">${h.shares.toLocaleString()}</td><td class="num">50%</td></tr>`).join('')}</tbody></table><p class="note">Book value of your half today: ${fm(E.claims(S) / 2 - (S.bal.ap + S.bal.dep) / 2)}. Your stake gets a market value once an outside investor prices the company.</p>` : '<p>No shares issued yet. Deposit the founder capital in the office.</p>'}`);
 $('advBtn').onclick = () => advance();
-$('bubble').onclick = () => openGuide();
 
 /* ================= accounts and leaderboard ================= */
 function accountModal(tab = 'in') {
