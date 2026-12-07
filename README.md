@@ -9,9 +9,9 @@ The full design is in [`docs/design-spec.md`](docs/design-spec.md). That spec is
 | Milestone | State |
 |---|---|
 | 1. Playable opening (Chapter 1) | Done as a self-contained prototype in `public/prototype/index.html`. Domain engine ported to TypeScript with tests. |
-| 2. Chapters 2, 3 and 6 | Next |
+| 2. Chapters 2–6 ("first two hours") | Next, per `docs/art-handoff.md` |
 | 3. Chapters 4–5 and 7–10 | Planned |
-| 4. Final art and usability | Waiting on the art package |
+| 4. Final art and usability | Art pack v1 integrated in Chapter 1 (see `docs/art-handoff.md`) |
 
 ## Run it
 
@@ -33,7 +33,8 @@ src/domain/                Pure engine: money (integer cents), double-entry ledg
 src/scenario/              Chapter fixtures and authored data
 src/persistence/           IndexedDB save slots, export/import with validation by replay
 src/ui/                    React presentation layer (starter shell for now)
-assets/                    Art: scenes/, advisors/, props/, title/ plus manifest.json
+assets/                    Art pack masters (PNG): scenes/, advisors/ (6 expressions each), props/ and ui/ atlases, manifest.json
+public/prototype/img/      WebP exports used at runtime (advisor frames and atlas cells cut out)
 tests/                     Vitest: canonical finance fixtures and the Chapter 1 tutorial
 ```
 

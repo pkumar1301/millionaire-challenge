@@ -1,31 +1,547 @@
 {
-  "schema": 1,
-  "camera": "isometric-3q-elevated",
-  "note": "Masters are PNG; runtime exports are WebP. Hotspots use normalized 0-1 coordinates against the scene canvas and are authored after art approval. All text, numbers and clickable regions are rendered in code, never baked into art.",
-  "scenes": [
-    { "key": "workshop-start", "file": "scenes/workshop-start.webp", "master": "scenes/workshop-start.png", "width": 1600, "height": 1000, "alpha": false, "usage": "Chapters 1-3", "alt": "Rented workshop cutaway: office, stock shelves, production bench and dispatch bay", "status": "awaiting-art",
-      "hotspots": { "office": null, "stockroom": null, "production": null, "dispatch": null } },
-    { "key": "workshop-growth", "file": "scenes/workshop-growth.webp", "master": "scenes/workshop-growth.png", "width": 1600, "height": 1000, "alpha": false, "usage": "Chapters 4-6", "alt": "Expanded floor with automated line and extra dispatch lanes", "status": "later-batch",
-      "hotspots": { "office": null, "stockroom": null, "production": null, "dispatch": null, "fleet-yard": null } },
-    { "key": "workshop-network", "file": "scenes/workshop-network.webp", "master": "scenes/workshop-network.png", "width": 1600, "height": 1000, "alpha": false, "usage": "Chapters 7-10", "alt": "Warehouse and fleet depot with repair and wash area", "status": "later-batch",
-      "hotspots": { "office": null, "stockroom": null, "production": null, "dispatch": null, "fleet-yard": null } }
+  "schemaVersion": 1,
+  "chapters": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
   ],
-  "advisors": [
-    { "key": "priya", "name": "Priya", "role": "Bookkeeper", "file": "advisors/priya.webp", "master": "advisors/priya.png", "size": 512, "alpha": true, "wardrobe": "plum cardigan", "unlock": "ch1", "status": "awaiting-art" },
-    { "key": "mateo", "name": "Mateo", "role": "Operations lead", "file": "advisors/mateo.webp", "master": "advisors/mateo.png", "size": 512, "alpha": true, "wardrobe": "navy workwear", "unlock": "ch1", "status": "awaiting-art" },
-    { "key": "elena", "name": "Elena", "role": "Sales lead", "file": "advisors/elena.webp", "master": "advisors/elena.png", "size": 512, "alpha": true, "wardrobe": "warm ochre jacket", "unlock": "ch1", "status": "awaiting-art" },
-    { "key": "sam", "name": "Sam", "role": "Banker", "file": "advisors/sam.webp", "master": "advisors/sam.png", "size": 512, "alpha": true, "wardrobe": "charcoal blazer", "unlock": "ch3", "status": "awaiting-art" },
-    { "key": "jordan", "name": "Jordan", "role": "Investor representative", "file": "advisors/jordan.webp", "master": "advisors/jordan.png", "size": 512, "alpha": true, "wardrobe": "olive", "unlock": "on-equity", "status": "awaiting-art" }
-  ],
-  "props": [
-    { "key": "crate", "file": "props/crate.webp", "alpha": true, "targetPx": 256, "status": "awaiting-art" },
-    { "key": "crate-stack", "file": "props/crate-stack.webp", "alpha": true, "targetPx": 384, "status": "awaiting-art" },
-    { "key": "kit-pallet", "file": "props/kit-pallet.webp", "alpha": true, "targetPx": 384, "status": "awaiting-art" },
-    { "key": "workbench", "file": "props/workbench.webp", "alpha": true, "targetPx": 512, "status": "awaiting-art" },
-    { "key": "invoice-clipboard", "file": "props/invoice-clipboard.webp", "alpha": true, "targetPx": 256, "status": "awaiting-art" },
-    { "key": "delivery-van", "file": "props/delivery-van.webp", "alpha": true, "targetPx": 512, "status": "awaiting-art" }
-  ],
-  "title": [
-    { "key": "title-exterior", "file": "title/title-exterior.webp", "master": "title/title-exterior.png", "alpha": false, "usage": "Title screen, DOM title over it", "status": "later-batch" }
-  ]
+  "coordinateConvention": "Rectangle values are in source pixels from the top-left. Scene anchors are normalized from the top-left. Prop placement uses bottom-center unless overridden.",
+  "advisors": {
+    "priya": {
+      "path": "assets/advisors/priya.png",
+      "width": 1536,
+      "height": 1024,
+      "transparent": false,
+      "name": "Priya Raman",
+      "role": "Finance",
+      "states": {
+        "normal": {
+          "x": 4,
+          "y": 4,
+          "width": 504,
+          "height": 504
+        },
+        "happy": {
+          "x": 516,
+          "y": 4,
+          "width": 504,
+          "height": 504
+        },
+        "concerned": {
+          "x": 1028,
+          "y": 4,
+          "width": 504,
+          "height": 504
+        },
+        "angry": {
+          "x": 4,
+          "y": 516,
+          "width": 504,
+          "height": 504
+        },
+        "panicked": {
+          "x": 516,
+          "y": 516,
+          "width": 504,
+          "height": 504
+        },
+        "crying": {
+          "x": 1028,
+          "y": 516,
+          "width": 504,
+          "height": 504
+        }
+      }
+    },
+    "elena": {
+      "path": "assets/advisors/elena.png",
+      "width": 1536,
+      "height": 1024,
+      "transparent": false,
+      "name": "Elena Morales",
+      "role": "Sales",
+      "states": {
+        "normal": {
+          "x": 4,
+          "y": 4,
+          "width": 504,
+          "height": 504
+        },
+        "happy": {
+          "x": 516,
+          "y": 4,
+          "width": 504,
+          "height": 504
+        },
+        "concerned": {
+          "x": 1028,
+          "y": 4,
+          "width": 504,
+          "height": 504
+        },
+        "angry": {
+          "x": 4,
+          "y": 516,
+          "width": 504,
+          "height": 504
+        },
+        "panicked": {
+          "x": 516,
+          "y": 516,
+          "width": 504,
+          "height": 504
+        },
+        "crying": {
+          "x": 1028,
+          "y": 516,
+          "width": 504,
+          "height": 504
+        }
+      }
+    },
+    "maya": {
+      "path": "assets/advisors/maya.png",
+      "width": 1536,
+      "height": 1024,
+      "transparent": false,
+      "name": "Maya Ortiz",
+      "role": "Supply Chain",
+      "states": {
+        "normal": {
+          "x": 4,
+          "y": 4,
+          "width": 504,
+          "height": 504
+        },
+        "happy": {
+          "x": 516,
+          "y": 4,
+          "width": 504,
+          "height": 504
+        },
+        "concerned": {
+          "x": 1028,
+          "y": 4,
+          "width": 504,
+          "height": 504
+        },
+        "angry": {
+          "x": 4,
+          "y": 516,
+          "width": 504,
+          "height": 504
+        },
+        "panicked": {
+          "x": 516,
+          "y": 516,
+          "width": 504,
+          "height": 504
+        },
+        "crying": {
+          "x": 1028,
+          "y": 516,
+          "width": 504,
+          "height": 504
+        }
+      }
+    },
+    "mateo": {
+      "path": "assets/advisors/mateo.png",
+      "width": 1536,
+      "height": 1024,
+      "transparent": false,
+      "name": "Mateo Reyes",
+      "role": "Operations",
+      "states": {
+        "normal": {
+          "x": 4,
+          "y": 4,
+          "width": 504,
+          "height": 504
+        },
+        "happy": {
+          "x": 516,
+          "y": 4,
+          "width": 504,
+          "height": 504
+        },
+        "concerned": {
+          "x": 1028,
+          "y": 4,
+          "width": 504,
+          "height": 504
+        },
+        "angry": {
+          "x": 4,
+          "y": 516,
+          "width": 504,
+          "height": 504
+        },
+        "panicked": {
+          "x": 516,
+          "y": 516,
+          "width": 504,
+          "height": 504
+        },
+        "crying": {
+          "x": 1028,
+          "y": 516,
+          "width": 504,
+          "height": 504
+        }
+      }
+    },
+    "jordan": {
+      "path": "assets/advisors/jordan.png",
+      "width": 1536,
+      "height": 1024,
+      "transparent": false,
+      "name": "Jordan Brooks",
+      "role": "Shareholders",
+      "states": {
+        "normal": {
+          "x": 4,
+          "y": 4,
+          "width": 504,
+          "height": 504
+        },
+        "happy": {
+          "x": 516,
+          "y": 4,
+          "width": 504,
+          "height": 504
+        },
+        "concerned": {
+          "x": 1028,
+          "y": 4,
+          "width": 504,
+          "height": 504
+        },
+        "angry": {
+          "x": 4,
+          "y": 516,
+          "width": 504,
+          "height": 504
+        },
+        "panicked": {
+          "x": 516,
+          "y": 516,
+          "width": 504,
+          "height": 504
+        },
+        "crying": {
+          "x": 1028,
+          "y": 516,
+          "width": 504,
+          "height": 504
+        }
+      }
+    },
+    "sam": {
+      "path": "assets/advisors/sam.png",
+      "width": 1536,
+      "height": 1024,
+      "transparent": false,
+      "name": "Sam Greene",
+      "role": "Banker",
+      "states": {
+        "normal": {
+          "x": 4,
+          "y": 4,
+          "width": 504,
+          "height": 504
+        },
+        "happy": {
+          "x": 516,
+          "y": 4,
+          "width": 504,
+          "height": 504
+        },
+        "concerned": {
+          "x": 1028,
+          "y": 4,
+          "width": 504,
+          "height": 504
+        },
+        "angry": {
+          "x": 4,
+          "y": 516,
+          "width": 504,
+          "height": 504
+        },
+        "panicked": {
+          "x": 516,
+          "y": 516,
+          "width": 504,
+          "height": 504
+        },
+        "crying": {
+          "x": 1028,
+          "y": 516,
+          "width": 504,
+          "height": 504
+        }
+      }
+    }
+  },
+  "scenes": {
+    "workshop-start": {
+      "path": "assets/scenes/workshop-start.png",
+      "width": 1774,
+      "height": 887,
+      "transparent": false,
+      "label": "Opening workshop",
+      "chapters": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "anchors": {
+        "office": [
+          0.257,
+          0.437
+        ],
+        "stockroom": [
+          0.493,
+          0.324
+        ],
+        "production": [
+          0.541,
+          0.628
+        ],
+        "dispatch": [
+          0.791,
+          0.383
+        ]
+      }
+    },
+    "workshop-growth": {
+      "path": "assets/scenes/workshop-growth.png",
+      "width": 1672,
+      "height": 941,
+      "transparent": false,
+      "label": "Expanded workshop",
+      "chapters": [
+        4,
+        5,
+        6
+      ],
+      "anchors": {
+        "office": [
+          0.17,
+          0.439
+        ],
+        "stockroom": [
+          0.468,
+          0.286
+        ],
+        "production": [
+          0.424,
+          0.604
+        ],
+        "dispatch": [
+          0.765,
+          0.365
+        ],
+        "fleet-yard": [
+          0.743,
+          0.735
+        ]
+      }
+    },
+    "rental-yard": {
+      "path": "assets/scenes/rental-yard.png",
+      "width": 1774,
+      "height": 887,
+      "transparent": false,
+      "label": "Crate rental and servicing yard",
+      "chapters": [
+        5,
+        6
+      ],
+      "anchors": {
+        "office": [
+          0.172,
+          0.455
+        ],
+        "stockroom": [
+          0.394,
+          0.317
+        ],
+        "production": [
+          0.432,
+          0.56
+        ],
+        "dispatch": [
+          0.73,
+          0.381
+        ],
+        "fleet-yard": [
+          0.694,
+          0.755
+        ]
+      }
+    },
+    "title": {
+      "path": "assets/scenes/title.png",
+      "width": 1672,
+      "height": 941,
+      "transparent": false,
+      "label": "Title and campaign cover",
+      "chapters": [],
+      "anchors": {}
+    }
+  },
+  "atlases": {
+    "props-operations": {
+      "path": "assets/props/props-operations.png",
+      "width": 1536,
+      "height": 1024,
+      "transparent": true,
+      "cells": {
+        "crate": {
+          "x": 0,
+          "y": 0,
+          "width": 512,
+          "height": 512
+        },
+        "crate-stack": {
+          "x": 512,
+          "y": 0,
+          "width": 512,
+          "height": 512
+        },
+        "kits-pallet": {
+          "x": 1024,
+          "y": 0,
+          "width": 512,
+          "height": 512
+        },
+        "workbench": {
+          "x": 0,
+          "y": 512,
+          "width": 512,
+          "height": 512
+        },
+        "stock-rack": {
+          "x": 512,
+          "y": 512,
+          "width": 512,
+          "height": 512
+        },
+        "delivery-van": {
+          "x": 1024,
+          "y": 512,
+          "width": 512,
+          "height": 512
+        }
+      }
+    },
+    "props-expansion": {
+      "path": "assets/props/props-expansion.png",
+      "width": 1536,
+      "height": 1024,
+      "transparent": true,
+      "cells": {
+        "forklift": {
+          "x": 0,
+          "y": 0,
+          "width": 512,
+          "height": 512
+        },
+        "automation": {
+          "x": 512,
+          "y": 0,
+          "width": 512,
+          "height": 512
+        },
+        "wash-station": {
+          "x": 1024,
+          "y": 0,
+          "width": 512,
+          "height": 512
+        },
+        "damaged-crate": {
+          "x": 0,
+          "y": 512,
+          "width": 512,
+          "height": 512
+        },
+        "rental-dolly": {
+          "x": 512,
+          "y": 512,
+          "width": 512,
+          "height": 512
+        },
+        "fleet-van": {
+          "x": 1024,
+          "y": 512,
+          "width": 512,
+          "height": 512
+        }
+      }
+    },
+    "icons": {
+      "path": "assets/ui/icons.png",
+      "width": 1774,
+      "height": 887,
+      "transparent": true,
+      "cells": {
+        "cash": {
+          "x": 0,
+          "y": 0,
+          "width": 443,
+          "height": 443
+        },
+        "calendar": {
+          "x": 443,
+          "y": 0,
+          "width": 444,
+          "height": 443
+        },
+        "fuel": {
+          "x": 887,
+          "y": 0,
+          "width": 443,
+          "height": 443
+        },
+        "inventory": {
+          "x": 1330,
+          "y": 0,
+          "width": 444,
+          "height": 443
+        },
+        "interest": {
+          "x": 0,
+          "y": 443,
+          "width": 443,
+          "height": 444
+        },
+        "shareholders": {
+          "x": 443,
+          "y": 443,
+          "width": 444,
+          "height": 444
+        },
+        "attention": {
+          "x": 887,
+          "y": 443,
+          "width": 443,
+          "height": 444
+        },
+        "contract": {
+          "x": 1330,
+          "y": 443,
+          "width": 444,
+          "height": 444
+        }
+      }
+    }
+  }
 }
