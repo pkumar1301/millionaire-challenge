@@ -1,10 +1,8 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
 
-// base './' so the build works on GitHub Pages under /millionaire-challenge/ and from any folder.
+// The game is index.html + src/game/main.js; images live in public/img. Serverless functions live in api/.
 export default defineConfig({
-  base: './',
-  plugins: [react()],
+  base: '/',
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },
 });

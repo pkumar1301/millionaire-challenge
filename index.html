@@ -1,13 +1,326 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Millionaire Challenge</title>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Millionaire Challenge</title>
+<link rel="icon" href="/img/icons/cash.webp" type="image/webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* VOICE warm city-builder for classmates: bright pixel workshop, calm readable finance
+   IDEA a SimCity-style workshop with an advisor council, following the art pack's layout reference
+   PICTURE the painted Relay Crate workshop with live props: kits, bench crate, stacked crates, van
+   COLOUR navy bar, lavender and cream panels, teal cash, orange action, amber highlight
+   TYPE Fredoka for titles and figures, Atkinson Hyperlegible for reading
+   LAYOUT laptop: scene left with advisors and Advance below, cash forecast column right; narrow: tabs */
+:root{color-scheme:light;--bg:#eceaf6;--bar:#262a5c;--bar2:#343a78;--panel:#fbf8f2;--lav:#e3e1f5;--lav2:#d4d1ef;--ink:#1d1f3a;--mute:#5d5f7c;--line:#c9c6e4;--teal:#14968c;--tealL:#7fe0d2;--orange:#f2661d;--orangeD:#c44c0e;--amber:#f5b82e;--brick:#b8402a;--green:#1c7a4f}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.fd{font-family:"Fredoka","Atkinson Hyperlegible",sans-serif;font-weight:600;margin:0;line-height:1.1}
+button{font:inherit;cursor:pointer;color:inherit}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:2px solid var(--line);background:#fff;font-weight:700}
+.btn:hover{border-color:var(--bar2)}
+.btn.go{background:var(--orange);border-color:var(--orangeD);color:#fff;box-shadow:0 3px 0 var(--orangeD)}
+.btn.go:active{transform:translateY(2px);box-shadow:0 1px 0 var(--orangeD)}
+.btn:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
+.pix{image-rendering:pixelated}
+.ico{width:28px;height:28px;object-fit:contain;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
-  <div id="root"></div>
-  <script type="module" src="/src/main.tsx"></script>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px max(14px,1.6vw);background:var(--bar);color:#fff}
+.brand{display:flex;align-items:center;gap:12px;margin-right:auto}
+.brand h1{font-size:clamp(20px,2.2vw,28px);letter-spacing:.02em;text-transform:uppercase}
+.brand small{color:#c5c8f0;font-size:14px}
+.chip{display:flex;align-items:center;gap:8px;background:var(--bar2);border:0;border-radius:10px;padding:4px 12px 4px 6px;min-height:44px;color:#fff;text-align:left}
+button.chip:hover{background:#454c95}
+.chip small{display:block;font-size:12px;color:#c5c8f0;line-height:1.1}
+.chip b{font:600 17px "Fredoka",sans-serif;line-height:1.15}
+.menuB{background:transparent;border:2px solid #5a61a8;color:#fff;border-radius:10px;min-height:44px;padding:4px 14px;font-weight:700}
+</style>
+<header class="top">
+  <div class="brand"><h1>Millionaire Challenge</h1><small id="chapName">Chapter 1 · Open for Business</small></div>
+  <div class="chip"><img class="ico pix" src="img/icons/calendar.webp" alt=""><span><small>Day</small><b class="num" id="tDay">0</b></span></div>
+  <button class="chip" id="tCash" aria-label="Bank cash, show sources"><img class="ico pix" src="img/icons/cash.webp" alt=""><span><small>Bank cash</small><b class="num">$0</b></span></button>
+  <div class="chip"><img class="ico pix" src="img/icons/attention.webp" alt=""><span><small>Next payment</small><b class="num" id="tNext">None</b></span></div>
+  <div class="chip"><img class="ico pix" src="img/icons/contract.webp" alt=""><span><small>Orders due</small><b class="num" id="tOrders">0</b></span></div>
+  <button class="chip" id="tStake" aria-label="Ownership" hidden><img class="ico pix" src="img/icons/shareholders.webp" alt=""><span><small>Your stake</small><b class="num">—</b></span></button>
+  <button class="chip" id="tUser" aria-haspopup="dialog"><img class="ico pix" src="img/icons/shareholders.webp" alt=""><span><small>Account</small><b id="tUserN">Guest</b><span class="sync" id="tSync"></span></span></button>
+  <button class="menuB" id="lbBtn" aria-haspopup="dialog">Leaderboard</button>
+  <button class="menuB" id="menuBtn" aria-haspopup="dialog">Menu</button>
+</header>
+
+<style>
+.tabs{display:none;gap:6px;padding:8px 14px;background:var(--bar)}
+.tabs button{flex:1;min-height:44px;border-radius:10px;background:var(--bar2);color:#fff;border:0;font-weight:700}
+.tabs button[aria-selected=true]{background:var(--orange)}
+.game{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;padding:14px max(14px,1.6vw);max-width:1680px;margin:0 auto;align-items:start}
+.left{display:grid;gap:12px}
+.stageWrap{position:relative;display:flex;justify-content:center;background:#cfe7f4;border-radius:16px;overflow:hidden;border:3px solid var(--bar)}
+.stage{position:relative;width:min(100%,calc((100vh - 250px) * 2));aspect-ratio:1774/887}
+.stage>.scene{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.prop{position:absolute;transform:translate(-50%,-100%);pointer-events:none;transition:opacity .4s}
+.prop.off{opacity:0}
+.van.drive{animation:drive 2.2s ease-in forwards}
+@keyframes drive{55%{transform:translate(40%,-60%);opacity:1}56%{opacity:0}57%{transform:translate(-50%,-100%);opacity:0}100%{opacity:1;transform:translate(-50%,-100%)}}
+.hs{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:6px;padding:4px 12px 4px 6px;min-height:44px;border-radius:999px;background:rgba(38,42,92,.88);color:#fff;border:2px solid #fff;font-weight:700;font-size:15px;line-height:1.1;text-align:left;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.hs small{display:block;font-weight:400;font-size:12px;color:#d6d8f6}
+.hs .ico{width:26px;height:26px}
+.hs:hover{background:var(--bar2)}
+.hs.hl{background:var(--amber);color:var(--ink);border-color:var(--ink);animation:pulse 1.2s ease-in-out infinite}
+.hs.hl small{color:#3c3412}
+@keyframes pulse{50%{box-shadow:0 0 0 8px rgba(245,184,46,.45)}}
+.coin{position:absolute;width:3.2%;transform:translate(-50%,-50%);animation:coin 1.3s ease-in forwards}
+@keyframes coin{to{left:30%;top:40%;opacity:0}}
+.obj{position:absolute;left:10px;top:10px;max-width:min(340px,46%);background:rgba(251,248,242,.95);border:2px solid var(--bar);border-radius:12px;padding:6px 12px;font-size:14px;z-index:3}
+.obj summary{cursor:pointer;list-style:none;min-height:36px;display:flex;flex-direction:column;justify-content:center}
+.obj summary::-webkit-details-marker{display:none}
+.obj h2{font-size:16px}
+.obj summary small{color:var(--mute)}
+.obj ol{margin:6px 0 4px;padding-left:20px}
+.obj li.done{color:var(--mute);text-decoration:line-through}
+.obj li.now{font-weight:700}
+.locs{display:none}
+</style>
+<nav class="tabs" role="tablist" aria-label="View"><button role="tab" id="tabW" aria-selected="true">Workshop</button><button role="tab" id="tabD" aria-selected="false">Dashboard</button></nav>
+
+<main class="game" id="game">
+<div class="left">
+  <div class="stageWrap" id="stageWrap">
+    <div class="stage" id="stage" aria-label="Workshop">
+      <img class="scene pix" id="sceneImg" src="img/scene-workshop-start.webp" alt="Relay Crate's rented workshop: office, stockroom, production bench and dispatch bay">
+      <div id="props"></div>
+      <div id="hots" aria-label="Workshop locations"></div>
+    </div>
+    <div class="obj" id="objective"></div>
+    <div id="dlgWrap"></div>
+  </div>
+
+<style>
+.dlg{position:absolute;top:10px;bottom:10px;width:min(470px,42%);z-index:4;display:flex;flex-direction:column;background:var(--panel);border:3px solid var(--bar);border-radius:16px;box-shadow:0 10px 30px rgba(20,20,60,.35);overflow:hidden}
+.dlg.r{right:10px}.dlg.l{left:10px}
+.dlg .hd{display:grid;grid-template-columns:clamp(104px,11vw,168px) minmax(0,1fr);gap:12px;padding:12px;background:var(--lav)}
+.dlg .ph{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;border:3px solid var(--bar);image-rendering:auto;display:block}
+.dlg h3{font-size:22px}
+.dlg .role{color:var(--mute);font-size:14px}
+.mood{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:2px 10px;border-radius:999px;font-weight:700;font-size:13px;border:2px solid currentColor}
+.mood.normal{color:#43456b}.mood.happy{color:var(--green)}.mood.concerned{color:#9a6a00}.mood.angry,.mood.panicked{color:var(--brick)}.mood.crying{color:#5a4c8a}
+.dlg .bd{padding:12px 14px;overflow:auto;flex:1}
+.dlg p{margin:0 0 10px}
+.dlg .x{position:absolute;right:8px;top:8px;width:40px;height:40px;border:0;background:transparent;font-size:22px;color:var(--mute)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.links{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.links button{min-height:36px;border-radius:999px;border:2px solid var(--line);background:#fff;padding:2px 12px;font-size:14px;font-weight:700;color:var(--bar2)}
+.pv{border-collapse:collapse;margin:0 0 10px;font-size:15px;width:100%}
+.pv th,.pv td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right}
+.pv th:first-child,.pv td:first-child{text-align:left}
+.pv th{font-size:13px;color:var(--mute);font-weight:700}
+.pv .up{color:var(--green);font-weight:700}.pv .dn{color:var(--brick);font-weight:700}
+.opts{display:grid;gap:6px;margin:0 0 10px}
+.opts button{text-align:left;min-height:44px;padding:8px 12px;border-radius:10px;background:#fff;border:2px solid var(--line);font-size:15px}
+.opts button:hover{border-color:var(--bar2)}
+.fb{padding:8px 10px;margin:0 0 10px;border-left:5px solid var(--teal);background:#dff3ef;border-radius:6px}
+.fb.bad{border-color:var(--brick);background:#f8e4de}
+.numin{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.numin input{font-size:16px;min-height:44px;width:11em;padding:6px 10px;border:2px solid var(--line);border-radius:10px}
+.note{font-size:13px;color:var(--mute)}
+.lowbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--panel);border:3px solid var(--bar);border-radius:16px;padding:10px}
+.advs{display:flex;gap:8px;flex-wrap:wrap}
+.adv{position:relative;width:76px;padding:0;border:3px solid var(--line);border-radius:12px;background:var(--lav);overflow:hidden;text-align:center}
+.adv img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.adv span{display:block;font:600 13px "Fredoka",sans-serif;padding:2px 0;background:var(--bar);color:#fff}
+.adv.on{border-color:var(--orange)}
+.adv.on span{background:var(--orange)}
+.adv .new{position:absolute;top:3px;right:3px;background:var(--amber);color:var(--ink);font:700 11px "Atkinson Hyperlegible",sans-serif;padding:0 5px;border-radius:6px;border:1px solid var(--ink)}
+.adv.lock img{filter:grayscale(1) brightness(.75)}
+.adv.lock span{background:#7d7f99}
+.bubble{position:relative;background:var(--lav);border-radius:14px;padding:10px 14px;font:600 17px/1.3 "Fredoka",sans-serif;border:0;text-align:left;min-height:56px}
+.bubble::before{content:"";position:absolute;left:-10px;top:50%;margin-top:-10px;border:10px solid transparent;border-right-color:var(--lav);border-left:0}
+.bubble small{display:block;font:400 13px "Atkinson Hyperlegible",sans-serif;color:var(--mute)}
+.adv-go{display:flex;flex-direction:column;gap:4px;align-items:stretch}
+.adv-go .btn{font:600 18px "Fredoka",sans-serif;padding:8px 18px}
+.adv-go small{font-size:13px;color:var(--mute);text-align:center;max-width:24ch}
+</style>
+  <div class="lowbar">
+    <div class="advs" id="advs" aria-label="Advisors"></div>
+    <button class="bubble" id="bubble" aria-label="Open current advice"></button>
+    <div class="adv-go"><button class="btn go" id="advBtn">Advance ▶</button><small id="advWhy"></small></div>
+  </div>
+</div>
+
+<style>
+.dash{display:grid;gap:12px;align-content:start}
+.card{background:var(--panel);border:3px solid var(--bar);border-radius:16px;padding:12px 14px}
+.card.hl{box-shadow:0 0 0 4px var(--amber)}
+.card h2{font-size:20px;display:flex;justify-content:space-between;align-items:center;gap:8px;text-transform:uppercase;letter-spacing:.02em}
+.card h2 button{font:700 13px "Atkinson Hyperlegible",sans-serif;text-transform:none;letter-spacing:0;background:none;border:0;color:var(--bar2);text-decoration:underline;min-height:32px}
+.fig{position:relative;height:150px;margin:6px 0}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:12px "Atkinson Hyperlegible",sans-serif;fill:#4a4c6c;paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.key{font-size:12px;color:var(--mute);display:flex;gap:10px;flex-wrap:wrap}
+.key i{display:inline-block;width:18px;border-top:3px solid var(--teal);vertical-align:middle;margin-right:3px}
+.key i.f{border-top-style:dashed}.key i.c{border-top:3px dotted var(--brick)}
+.lbl{font-weight:700;margin-top:8px}
+.bal{background:var(--tealL);border-radius:12px;padding:6px 12px;font:700 clamp(30px,3vw,40px)/1.1 "Fredoka",sans-serif;text-align:center}
+.np{display:flex;align-items:center;gap:10px;background:var(--lav);border-radius:12px;padding:6px 12px;font:600 17px "Fredoka",sans-serif;min-height:52px}
+.np .ico{width:34px;height:34px}
+.np small{display:block;font:400 13px "Atkinson Hyperlegible",sans-serif;color:var(--mute)}
+.rows{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;font-size:15px;margin-top:6px}
+.rows .d{color:var(--mute)}.rows .a{text-align:right}
+.in{color:var(--green)}.out{color:var(--brick)}
+.bs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.col{display:flex;flex-direction:column-reverse;height:120px;border-radius:8px;overflow:hidden;background:var(--lav)}
+.seg{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;transition:height .5s;overflow:hidden}
+.bsl{font-size:13px;margin-top:4px}.bsl div{display:flex;justify-content:space-between;gap:4px}.bsl span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.ok{margin-top:6px;font-size:14px;font-weight:700;color:var(--green)}
+.pc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.pc>div{background:var(--lav);border-radius:10px;padding:6px 8px}
+.pc small{display:block;font-size:13px;color:var(--mute)}
+.pc b{font:600 22px "Fredoka",sans-serif}
+.jr{font-size:14px;margin:6px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.jr li{background:var(--lav);border-radius:8px;padding:4px 8px}
+.jr .m{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.jr .l{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 10px;color:var(--mute)}
+.lockl{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;border-top:1px solid var(--line);padding:4px 0}
+.lockl span:first-child{display:flex;align-items:center;gap:8px}
+.lockc{opacity:.75}
+.ttab{width:100%;border-collapse:collapse;font-size:13px}
+.ttab th,.ttab td{border-bottom:1px solid var(--line);padding:3px 4px;text-align:right}
+.ttab th:nth-child(-n+2),.ttab td:nth-child(-n+2){text-align:left}
+.scroll{overflow-x:auto}
+.flash{animation:flash 1.2s}
+@keyframes flash{from{background:var(--amber)}}
+</style>
+<aside class="dash" id="dash" aria-label="Dashboard"></aside>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(20,22,50,.6);display:grid;place-items:center;padding:16px;z-index:40}
+.ov[hidden]{display:none}
+.modal{width:min(780px,100%);max-height:calc(100% - 32px);overflow:auto;padding:18px 20px;position:relative;background:var(--panel);border:3px solid var(--bar);border-radius:18px}
+.modal h2{font-size:28px;margin-bottom:6px}
+.modal h3{font-size:19px;margin:16px 0 6px}
+.modal .x{position:absolute;right:8px;top:8px;width:40px;height:40px;background:none;border:0;font-size:22px}
+.modal textarea{width:100%;min-height:100px;font:13px/1.4 ui-monospace,monospace;padding:8px;border:2px solid var(--line);border-radius:10px}
+.map{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.ch{padding:8px 10px;background:#fff;border:2px solid var(--line);border-radius:10px;font-size:14px}
+.ch b{display:block;font:600 15px "Fredoka",sans-serif}
+.ch.done{border-color:var(--teal);background:#dff3ef}.ch.next{border-color:var(--orange);background:#fdeadf}.ch.lockd{opacity:.6}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.res>div{background:var(--lav);border-radius:10px;padding:8px 10px}
+.res small{display:block;color:var(--mute);font-size:13px}
+.res b{font:600 26px "Fredoka",sans-serif}
+.src{width:100%;border-collapse:collapse;font-size:14px}
+.src th,.src td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right}
+.src th:nth-child(-n+3),.src td:nth-child(-n+3){text-align:left}
+.log{display:grid;gap:8px;padding:0;margin:0;list-style:none}
+.log li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:start;background:var(--lav);border-radius:10px;padding:6px 8px;font-size:15px}
+.log img{width:44px;height:44px;border-radius:8px;object-fit:cover}
+.title{position:fixed;inset:0;z-index:30;display:grid;align-items:end;justify-items:start;background:#1b1e44}
+.title img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+.title .card{position:relative;margin:0 0 6vh 5vw;max-width:min(520px,90vw);background:rgba(251,248,242,.96)}
+.title h1{font-size:clamp(36px,5vw,60px);text-transform:uppercase;color:var(--bar);margin-bottom:8px}
+.title p{margin:0 0 14px}
+
+@media (max-width:1500px){.brand small{display:none}.brand h1{font-size:21px}.top{gap:6px 10px}}
+@media (max-width:1200px){
+  .game{grid-template-columns:minmax(0,1fr) 320px}
+  .stageWrap{flex-direction:column;align-items:stretch}
+  .stage{width:100%}
+  .dlg{position:relative;top:auto;bottom:auto;left:auto;right:auto;width:auto;margin:10px;max-height:none}
+  .lowbar{grid-template-columns:minmax(0,1fr) auto}
+  .advs{grid-column:1/-1}
+  .adv{width:62px}
+}
+@media (max-width:900px){
+  .tabs{display:flex}
+  .game{grid-template-columns:minmax(0,1fr)}
+  .game[data-tab=W] .dash{display:none}
+  .game[data-tab=D] .left{display:none}
+  .lowbar{grid-template-columns:minmax(0,1fr)}
+  .bubble::before{display:none}
+}
+@media (max-width:600px){
+  .top{gap:4px 6px}.chip{padding:2px 8px 2px 4px}.chip .ico{width:22px;height:22px}.chip b{font-size:15px}
+  .obj{position:relative;left:auto;top:auto;max-width:none;margin:8px;order:2}
+  .hs{padding:2px 8px 2px 4px;font-size:13px;min-height:40px}.hs small{display:none}.hs .ico{width:20px;height:20px}
+  .adv{width:60px}
+  .dlg .hd{grid-template-columns:96px minmax(0,1fr)}
+}
+</style>
+<style>
+.wb{position:fixed;inset:0;z-index:25;background:rgba(20,22,50,.62);display:grid;place-items:center;padding:12px}
+.wb[hidden]{display:none}
+.wbox{width:min(1280px,100%);height:min(900px,100%);display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--panel);border:3px solid var(--bar);border-radius:18px;overflow:hidden}
+.wh{display:flex;gap:12px;align-items:center;padding:10px 14px;background:var(--lav)}
+.wh img{width:56px;height:56px;border-radius:10px;object-fit:cover;border:2px solid var(--bar)}
+.wh h2{font-size:22px}
+.badge{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:999px;font:700 13px "Atkinson Hyperlegible",sans-serif;vertical-align:middle;border:2px solid currentColor}
+.badge.guided{color:var(--teal)}.badge.independent{color:var(--orange)}
+.wh .sp{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.wbody{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);min-height:0}
+.wx{overflow:auto;padding:12px 14px;border-right:2px solid var(--line)}
+.wq{overflow:auto;padding:12px 14px}
+.xt{width:100%;border-collapse:collapse;font-size:15px;margin-bottom:14px}
+.xt caption{text-align:left;font:600 16px "Fredoka",sans-serif;padding:4px 0}
+.xt th,.xt td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.xt th:first-child,.xt td:first-child{text-align:left;white-space:normal}
+.xt td.hl{background:#ffe7a3;outline:2px solid var(--amber)}
+.step{border:2px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#fff}
+.step.now{border-color:var(--teal)}.step.ok{border-color:#9fd8c9;background:#f1fbf8}.step.wk{background:#f5f3ff}
+.step h3{font:600 16px "Fredoka",sans-serif;margin-bottom:4px}
+.fcard{font:14px/1.45 ui-monospace,Menlo,monospace;background:var(--lav);border-radius:8px;padding:6px 8px;margin:6px 0;white-space:pre-wrap}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.row input[type=text]{font-size:16px;min-height:44px;width:10em;padding:6px 10px;border:2px solid var(--line);border-radius:10px}
+.row select{font-size:16px;min-height:44px;border:2px solid var(--line);border-radius:10px;padding:4px 8px}
+.chk{display:flex;gap:8px;align-items:flex-start;min-height:40px;padding:6px 8px;border:2px solid var(--line);border-radius:10px;margin:4px 0;background:#fff;cursor:pointer}
+.chk input{width:20px;height:20px;margin-top:2px;flex:none}
+.wf{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 14px;border-top:2px solid var(--line);background:var(--lav)}
+.calc{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.calc input{font:15px ui-monospace,monospace;min-height:40px;width:16em;padding:4px 8px;border:2px solid var(--line);border-radius:8px}
+.scratch{width:100%;min-height:110px;font:14px ui-monospace,monospace;border:2px solid var(--line);border-radius:10px;padding:8px;margin-top:6px}
+.res-t{width:100%;border-collapse:collapse;font-size:14px}
+.res-t td,.res-t th{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}
+.ok-t{color:var(--green);font-weight:700}.no-t{color:var(--brick);font-weight:700}
+.lm{width:100%;border-collapse:collapse;font-size:14px}
+.lm th,.lm td{border-bottom:1px solid var(--line);padding:6px;text-align:center}
+.lm th:first-child,.lm td:first-child{text-align:left}
+.lm .y{color:var(--green);font-weight:700}.lm .n{color:#9a98b8}
+.opt{display:grid;gap:8px;margin:8px 0}
+.optc{text-align:left;border:2px solid var(--line);border-radius:12px;padding:8px 10px;background:#fff;font-size:14px}
+.optc b{font:600 15px "Fredoka",sans-serif;display:block;margin-bottom:2px}
+.optc .m{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--mute)}
+.optc .m span b{display:inline;font:700 14px "Atkinson Hyperlegible",sans-serif;color:var(--ink)}
+.optc .bad{color:var(--brick)}
+.lb{width:100%;border-collapse:collapse;font-size:15px}
+.lb th,.lb td{border-bottom:1px solid var(--line);padding:6px;text-align:right}
+.lb th:nth-child(2),.lb td:nth-child(2){text-align:left}
+.lb tr.me{background:#fdeadf;font-weight:700}
+.form{display:grid;gap:10px;max-width:420px}
+.form label{display:grid;gap:4px;font-weight:700}
+.form input{font-size:16px;min-height:44px;padding:6px 10px;border:2px solid var(--line);border-radius:10px;font-weight:400}
+.err{color:var(--brick);font-weight:700;min-height:1.4em}
+.tabs2{display:flex;gap:6px;margin-bottom:12px}
+.tabs2 button{min-height:40px;border-radius:999px;border:2px solid var(--line);background:#fff;padding:2px 14px;font-weight:700}
+.tabs2 button[aria-selected=true]{background:var(--bar);color:#fff;border-color:var(--bar)}
+.sync{font-size:12px;color:#c5c8f0;display:block}
+@media (max-width:900px){.wbody{grid-template-columns:minmax(0,1fr)}.wx{border-right:0;border-bottom:2px solid var(--line);max-height:42vh}}
+</style>
+<div class="wb" id="wb" hidden><div class="wbox" role="dialog" aria-modal="true" aria-labelledby="wbT" id="wbox"></div></div>
+<div class="ov" id="ov" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle" id="modal"></div></div>
+<section class="title" id="title" hidden aria-labelledby="ttl">
+  <img src="img/scene-title.webp" alt="">
+  <div class="card"><h1 id="ttl">Millionaire Challenge</h1><p>You and your co-founder have just rented a small workshop to build reusable insulated crates for food producers. You are the CFO. Keep Relay Crate alive, grow it, and turn your stake into a million dollars.</p><div class="acts" id="titleActs"></div><p class="note" id="titleUser" style="margin:10px 0 0"></p><p class="note" style="margin-top:10px">Built for 15.414 Financial Management. All companies, people and numbers are fictional.</p></div>
+</section>
+
+<script type="module" src="/src/game/main.js"></script>
 </body>
 </html>

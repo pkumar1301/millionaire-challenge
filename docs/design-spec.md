@@ -3,13 +3,13 @@
 
 **Audience:** MIT Sloan 15.414 Financial Management classmates  
 **Format:** Solo, laptop-first browser game, playable over several sessions  
-**Campaign:** One company, ten chapters, roughly 3–4 hours at first-pass pacing  
+**Campaign:** One company, ten chapters, roughly 3–4 hours before transfer assignments and the practice final  
 **Player:** Co-founder and CFO of Relay Crate, a maker of reusable insulated crates for food producers  
-**Status:** Gameplay specification ready for implementation. Final artwork requires approval.
+**Revision:** Exam-readiness edition. Approved art for Chapters 1–6 is provided in the Claude build pack.
 
 ### Brief for Codex
 
-Build a playable simulation with the opening tutorial as the first executable milestone. Use the financial examples below as acceptance fixtures. Then extend the same engine and save state through all ten chapters. The player should always be able to trace a score or a chart to the underlying transactions and assumptions. Use illustrated workshop placeholders and functional location buttons during development. The asset manifest defines how the final images replace those placeholders.
+Build a playable simulation with the opening tutorial and first guided-to-independent practice sequence as the first executable milestone. The primary educational outcome is independent open-book exam performance. Section 11 defines the learning progression, mock final and course conventions. Extend the same engine and save state through all ten chapters. Use the approved first-six-chapter artwork, placement manifest and companion build handoff where provided. The player can trace every grade or chart to its assumptions and calculation.
 
 Use original fictional data throughout. Match the course concepts and practice progression. Keep case packets and the sample-final answer keys out of the game bundle.
 
@@ -18,7 +18,7 @@ Use original fictional data throughout. Match the course concepts and practice p
 The player opens a workshop, takes orders, raises capital, invests in capacity, manages a crisis, and finally compares selling with continuing independently. Decisions carry forward through cash, commitments, capacity, debt, ownership, and reputation. Later chapters inherit the consequences of the player’s previous choices.
 
 - **Business outcome:** meet payroll and contractual cash obligations, preserve a viable operating plan, and grow the player’s founder proceeds plus remaining stake value to at least $1 million before personal taxes.
-- **Learning outcome:** demonstrate the concepts in contextual checks with clear feedback and an opportunity to retry with changed inputs.
+- **Learning outcome:** progress from worked, interactive scenarios to two independent projects per skill and a fresh open-book practice final. Track readiness separately from company performance.
 - **Finish screen:** distinguish realized founder distributions and secondary-sale proceeds from unrealized stake value. Display base, downside, and upside valuations and whether the million-dollar threshold is met using the declared base case. Company financing proceeds never count as personal wealth. Company debt belongs in the equity bridge. A full exit zeroes the retained stake.
 - **Session structure:** complete one chapter at a time, resume on the next action, or replay from a chapter checkpoint in a separate branch. Compare two endings through their key decisions, cash, founder ownership, wealth, and concept results.
 
@@ -112,7 +112,7 @@ Branch design: A chapter unlocks by resolving its decision and reaching the next
 | Working capital and liquidity | Cash conversion cycle = inventory days + receivable days − payable days. Label all denominator conventions. Funding need comes from peak cash shortfall before financing relative to a named cash floor. Separate operating NWC used for FCFF from balance-sheet working capital. Cash, financial debt and taxes are excluded from operating NWC unless explicitly modeled otherwise. |
 | Leverage and debt policy | Start with MM under explicitly frictionless assumptions. For trade-off exercises compute unlevered value + PV of usable tax shields − PV of modeled distress costs. Use contract-defined debt balances, covenant thresholds and EBITDA or EBIT coverage definitions. Negative or zero denominators get a clear undefined state. |
 | Investment analysis | FCFF = EBIT × (1 − tax rate) + depreciation − capex − change in operating NWC, under the stated tax assumptions. Use only incremental flows for project decisions. Discount at period-consistent rates with time-zero flows undiscounted. Flag IRR ambiguity for multiple sign changes and show the NPV profile. Display simple payback separately. |
-| Cost of capital | CAPM gives rE = rf + βE × ERP. Under zero debt beta and the chosen tax-adjusted leverage model, unlever peer equity betas with peer market D/E and relever with target market D/E. WACC uses market weights and after-tax cost of debt. Require a justified target mix. |
+| Cost of capital | CAPM gives rE = rf + βE × ERP. Use the course’s weighted market-value beta convention in Section 11. Unlever at peer market leverage and relever at target market leverage with the stated debt beta. WACC uses market weights and after-tax cost of debt. Require a justified target mix. |
 | APV | Discount operating FCFF at the unlevered rate and add the separately discounted financing side effects. In the authored amortizing-debt exercise, compute each eligible interest shield from opening debt, interest rate and tax rate. State the discount rate for shields and why the exercise uses it. Do not add shields again after using a tax-adjusted WACC. |
 | Company valuation | Terminal value at year N = FCFF(N+1)/(r−g). Require r > g and discount from year N. Cross-check with peer EV/EBITDA multiples. Equity bridge = operating EV + excess cash + nonoperating assets − debt and other senior claims. Deduct any specified transaction fees at exit. Show timing and currency. |
 | Growth and EVA | EVA = NOPAT − WACC × beginning invested capital for the stated period; compare incremental returns on new capital with its opportunity cost. Make reinvestment explicit in growth cases. Avoid crediting growth purely from a higher terminal growth setting. |
@@ -154,7 +154,7 @@ Use these inputs to initialize the main choices. Figures in this table are desig
 ## 7. Learning and outcome scoring
 
 - **Outcome score 0–100 per chapter.** Use a chapter rubric published before commitment. Default weights: 50 points for objective outcome, 30 for obligations and feasibility, 20 for robustness in the disclosed downside. Each chapter must define what earns full, partial, or zero credit. For example, Chapter 2 can score expected incremental contribution, signed delivery commitments within capacity, and whether the plan meets its cash floor during an explicitly shown collection delay. Declining a bad opportunity is a valid outcome. Report the component scores without implying that profit alone was the goal.
-- **Concept score.** Use two short checks per chapter after the tutorial, one before the reveal and one transfer question after. Support number with units, click-the-chart, choose-a-reason, and two-step prediction. First-attempt accuracy and mastered-after-retry are tracked separately. Numeric practice uses question-specific tolerance, default ±1% or one displayed unit, whichever is larger, with strict checks where a categorical or exact result is expected. Debrief clearly identifies assumptions and intermediate steps. A wrong answer unlocks a hint and retry without blocking access to later material.
+- **Concept score.** Use short checks within chapters and the guided, independent and transfer assignments in Section 11. Track independent readiness separately. Support number with units, click-the-chart, choose-a-reason, and two-step prediction. First-attempt accuracy and mastered-after-retry are tracked separately. Numeric practice uses question-specific tolerance, default ±1% or one displayed unit, whichever is larger, with strict checks where a categorical or exact result is expected. Debrief clearly identifies assumptions and intermediate steps. A wrong answer unlocks a hint and retry without blocking access to later material.
 - **Surprises.** Keep the realized effect in cash and performance. Compare the action against alternatives under the same shock. Random events cannot retroactively change whether a calculation or sensible expectation was correct from information available at commit time.
 - **End-of-run.** Show company outcome cards for solvency, value and founder wealth alongside the learning map. Offer chapter replays where mastery is weak. A replay never overwrites the original run without an explicit choice.
 
@@ -181,11 +181,11 @@ Domain state should track player profile, time, market, cash and ledger, invoice
 
 ## 9. Artwork brief and integration
 
-### Direction for approval
+### Visual direction and future work
 
-**Recommended:** an original retro isometric pixel-art workshop with crisp silhouettes, warm industrial materials, teal reusable crates, and amber task highlights. Pair it with clean, modern chart typography in the browser. Use city-builder-style environmental storytelling through objects, advisors, and an expandable map. Give the workshop, advisor frames, typography, and control layout their own identity.
+Use the approved bright retro isometric workshop and live-action-style advisor portraits in the Claude build pack. The pack handoff supersedes the earlier asset concept rows below for the first six chapters, including roster, expression states, actual dimensions, filenames, and artwork coordinates. Keep chart typography modern and readable.
 
-**Alternative:** hand-painted isometric illustration with soft industrial textures and expressive illustrated portraits. Keep the same camera and production manifest.
+The following original asset concept rows are informational for future chapters.
 
 ### First production batch
 
@@ -204,14 +204,14 @@ Domain state should track player profile, time, market, cash and ledger, invoice
 | expansion props | Automated line, fleet van variation, damaged crate, repair station, loading ramp | Reuse sprite scale and lighting. The engine determines placement and condition. |
 | title image | Relay Crate workshop exterior with the recognizable van and crate silhouette | Landscape composition with space for a DOM title. No embedded lettering or brand mark. |
 
-Generate one opening view and a portrait sample first after style approval, then use those as visual references for the rest. Delivery masters should be original PNGs with clean alpha where specified. Optimize WebP exports for runtime and preserve the master PNGs. Use individually named files and consistent anchor coordinates. Character art, props, and environments are decorative layers. All text, icons for actionable alerts, clickable regions, chart lines, tooltips, and dynamic numbers are rendered in code.
+For future scenes, use the approved starting scenes and advisor assets as references. Delivery masters should be original PNGs with clean alpha where specified. Optimize WebP exports for runtime and preserve the master PNGs. Use individually named files and consistent anchor coordinates. Character art, props, and environments are decorative layers. All text, icons for actionable alerts, clickable regions, chart lines, tooltips, and dynamic numbers are rendered in code.
 
 ### Asset manifest shape
 
 - Base scene keys: `workshop-start`, `workshop-growth`, `workshop-network`.
 - Stable location IDs: `office`, `stockroom`, `production`, `dispatch`, `fleet-yard`. Final hotspots are authored against approved artwork using normalized coordinates and tested visually.
 - Folder layout: `assets/scenes/`, `assets/advisors/`, `assets/props/`, `assets/title/`. Lowercase kebab-case filenames. Flag alpha, native width and height, camera family, usage, and alternative text/fallback in the manifest.
-- Maintain the art review boundary here. This specification and its placeholder integration can be implemented immediately. Detailed illustrations are a separate approved batch.
+- Use the supplied manifest for Chapters 1–6 and document new scene registrations for later artwork.
 
 ## 10. Course coverage and source notes
 
@@ -223,3 +223,104 @@ Generate one opening view and a portrait sample first after style approval, then
 | Firm valuation, terminal value, multiples, equity bridge, growth and EVA | Chapters 7–10 and final debrief |
 
 Reference material in the project folder includes the 15.414 financial statement and forecasting lectures, the capital structure and asymmetric information handouts, Investment Decisions, Free Cash Flow, WACC/CAPM/APV, Company Valuation, and the three sample finals with solutions. Use those for course terminology and optional original practice calibration. All company names, characters, numeric game fixtures, and decisions above are original learning scenarios.
+
+## 11. Exam readiness and assisted practice
+
+This specification governs assessment and instruction for Millionaire Challenge. Implement it alongside the main design, using the course-aligned valuation conventions below. The game is complete when a learner has practiced every exam skill and can solve fresh mixed problems independently using open-book resources. Campaign wealth and exam readiness are separate results. The scores are practice benchmarks, not predictions of the course grade.
+
+### 1. Three attempts at each skill
+
+| Stage | What the student does | What the game provides |
+|---|---|---|
+| 1. Guided scenario | Read an exhibit, choose an input, perform one step, predict its effect, and make a decision. | Priya or the relevant advisor highlights the exhibit and explains the idea in one or two sentences. Show a worked step, then ask the student to do the next step. A mistake opens a specific hint and retry. After two unsuccessful attempts, offer the complete worked solution and immediately ask a fresh short question. |
+| 2. Independent project | Solve a comparable project on their own and justify the CFO recommendation. | Exhibits, spreadsheet-style scratchpad, calculator, and the Formula Book. A short list of deliverables is visible. Scenario-specific hints and the worked solution appear after submission. A learner who needs support may switch to a guided retry, which preserves the independent first attempt. |
+| 3. Independent transfer project | Diagnose which method applies in a different business decision. Submit calculations and a brief recommendation. | Same open-book resources. No method, selected cells, prefilled formulas, or answer reveal before submission. Show the rubric and a fully worked solution afterward. |
+
+Schedule transfer projects at least one chapter later or in the next session as a saved board assignment. Projects live in the campaign world but use their own immutable exhibits where comparison across students matters. A wrong answer cannot drain operating cash or block access to later instruction. The completion map makes unfinished transfer projects visible.
+
+Change one or two economically meaningful variables across variants rather than changing every number. Examples: delayed customer collection versus a deposit; fixed debt versus target leverage; positive versus negative change in working capital; growth perpetuity versus exit multiple; isolated investments versus a combined project with synergies. Include one irrelevant comp or nonincremental expense in advanced exhibits when appropriate. Save the variant on first view; allow a different, verified variant on retry. The Formula Book uses general examples distinct from the current project. Consulting it carries no penalty.
+
+### 2. Coverage and placement
+
+| Exam skill | Guided scenario | Independent project | Transfer project |
+|---|---|---|---|
+| Statement reading, operating ratios, cash cycle, sources and uses | Ch. 1 first order and ledger walkthrough | Ch. 2 supplier and retailer exhibits, identify cash uses and calculate collection/payable periods | Ch. 6 inventory-light service contract, compare its cash cycle with the workshop |
+| Minimum cash, pro forma funding, ROA/ROE, sustainable growth, net assets | Ch. 2 first forecast with partially completed pro forma | Ch. 3 independently complete a funding plug and compare liabilities/assets with debt/value | Ch. 6 growth and funding memo. Compare asset growth with sustainable growth under stated assumptions and explain leverage effect. |
+| MM, tax shields, distress, cost of debt and equity, payout, financing under asymmetric information | Ch. 3 lender offer with one friction introduced at a time | Ch. 6 choose a restructuring and explain the downside | Ch. 7 evaluate debt-funded repurchase claims and book vs market leverage. Check alternatives such as staging, retaining cash, and improving disclosure. |
+| Incremental FCF, risk-appropriate NPV/IRR, fixed overhead, depreciation, tax credits, initial and ongoing working capital | Ch. 4 coached capacity proposal | Ch. 5 own-vs-rent crate fleet investment using a supplied appropriate hurdle | Ch. 9 national expansion with a one-time grant/tax credit, a fixed overhead allocation, and delayed collections |
+| Comp selection, unlevering and relevering, CAPM, after-tax WACC | Ch. 5 guided rental-fleet comparison | Ch. 8 stand-alone wash network with a distractor comparable | Ch. 9 independent discount rate for an expansion project whose risk differs from the firm. Analyze the effect on investment if corporate WACC is imposed. |
+| DCF, terminal timing, multiples, EV to equity and price/share | Ch. 5 separate advisor valuation lab | Ch. 8 independently estimate standalone target value | Ch. 10 estimate Relay Crate equity and offer value per share with different terminal assumptions |
+| APV, financing side effects, complementary investments, acquisition synergies | Ch. 8 coached side-deal example separate from the independent standalone valuation | Ch. 9 evaluate two complementary facility investments as separate projects and together | Ch. 10 a buyer offers deferred financing and plant synergies. Price the operating case and financing effects separately under stated risk assumptions. |
+| Economic value added and value-creating growth | Ch. 7 explain a reinvestment choice | Ch. 9 compare incremental return with cost of capital | Final mixed case: reconcile rapid revenue growth with lower equity value using reinvestment and the return spread. |
+
+The mock also samples short “true, false, or uncertain” claims with justification, risk-free rate maturity choice, negative NWC, fixed versus floating rates under a specified inflation scenario, and a staged investment or expansion option. Surface these as 2–4 minute board questions throughout the campaign. Define the cash-cycle denominators, leverage measures, ROE basis, timeline, and cash classifications for each exhibit. In a prompt that asks students to infer assumptions, grade the stated method and interpretation.
+
+### 3. Course-aligned Formula Book and conventions
+
+Keep the Formula Book reachable from the workshop, all practice stages, and the mock. Support searchable cards, bookmarks, the player's own notes, and a calculator or blank spreadsheet scratchpad. A card contains a formula, when to use it, what each input means, and one unrelated example. Do not populate the current case's worksheet from it.
+
+- The recitation's four-step valuation workflow is FCF → appropriate discount rate → terminal value → EV-to-equity and per-share bridge. Guide it in the first case. Students reconstruct it themselves in later cases and explain where financing belongs.
+- **Use the course's market-value-weighted beta convention in default teaching and grading.** Unlever at each comparable's leverage using βA = (D/V)βD + (E/V)βE. Relever using βE = βA + (βA − βD)D/E at the target. State the debt beta; use zero when instructed, use a specified nonzero value when provided. Put corporate tax in the after-tax debt term of WACC. Do not blend this method with a tax-adjusted relevering formula.
+- Show both EBIT and EBITDA paths to unlevered FCF. Exclude interest from operating cash flows with WACC. Count only incremental overhead, treat a usable one-time tax credit in its actual period, and subtract ΔNWC even when it is negative. Distinguish retained operating cash from excess cash.
+- For terminal value, state the valuation date, last explicit forecast period and first terminal cash flow. Discount the terminal value from the end of the last forecast period. Do not repeat the first terminal cash flow in the explicit forecast. Label enterprise-value multiples and cash/debt adjustments.
+- APV combines unlevered operating value with separate financing effects. Match shield discounting to the stated policy. The recitation uses the asset rate for constant debt-to-value and the debt rate for a fixed debt schedule under its stated risk assumptions. Avoid subtracting interest inside operating FCF or counting the same tax shield twice.
+- For sustainable growth, match the retention and ROE convention given in the question. An independently authored exercise can use beginning equity and retained earnings divided by beginning equity under a constant leverage/asset intensity policy. State assumptions rather than silently applying a formula to a different basis.
+
+### 4. Acceptance fixture — one learning sequence
+
+Use these original numeric fixtures as content tests. Years are end-of-year cash flows, with all listed initial outlays at time zero. Use full precision in intermediate calculations. Dollar amounts are in thousands throughout.
+
+#### Stage 1: Guided pilot
+
+A crate rental pilot requires 36 in equipment and 4 in initial operating NWC. Year 1/2 EBIT is 16/18, depreciation 8/8, capex 4/4, and ΔNWC 2/1. Tax is 25%. A pure play has 1.20 equity beta, 25% market debt/value and debt beta 0. The pilot targets 25% debt/value, 6% debt cost, 4% risk-free rate and 6% ERP. At year 2 use perpetual 2% growth in calculated year-2 FCF.
+
+1. Highlight time-zero outlays and walk through `−36 − 4 = −40`.
+2. Coach the learner through year 1, then ask them to build year 2. Expected FCF is 14.00 and 16.50.
+3. Let the learner highlight peer D/V and target D/V as distinct inputs. Expected asset beta 0.90, equity beta 1.20, cost of equity 11.20% and WACC 9.525%.
+4. Have the learner place terminal value on the timeline. Expected time-2 terminal value about 223.65 and project NPV about 172.98. Show that the large terminal contribution demands sensitivity testing.
+
+#### Stage 2: Independent investment memo
+
+A service hub requires 90 in equipment and 12 in initial NWC. The two explicit years have EBIT 20/26, depreciation 10/10, capex 6/8, ΔNWC 3/4, and year-1-only usable tax credit 5. Use 25% tax. The risk-matched peer has equity beta 1.50 and 20% market debt/value. Peer and project debt beta are zero. Project target debt/value is 40%, rate on project debt is 7%, long risk-free rate is 4%, and ERP is 5%. Value the continuing project using an exit multiple of 3.0× year-2 EBITDA at the end of year 2. The firm will sell the project for this enterprise value without separate NWC recovery.
+
+Answer key, after submission: EBIT already reflects the stated depreciation; time-0 FCF −102; FCF 21/17.5; βA 1.20; βE 2.00; rE 14%; WACC 10.50%; terminal EV 108; NPV about 19.79. Learner writes a two-sentence recommendation, noting sensitivity to the exit multiple.
+
+#### Stage 3: Independent board transfer
+
+A smaller wash-and-repair target has positive year-1 and year-2 unlevered FCF of 42 and 45. At year 2, value the subsequent cash flows at 2% perpetual growth and 11% appropriate WACC. The quoted purchase price is 450 on an enterprise basis. Excess cash of 20 and debt of 80 convert standalone EV to equity. There are 100,000 ordinary shares. Buyer-specific integration costs 15 now and incremental after-tax synergies are 8 per year for three years, with the same stated risk as the target. Ask whether the buyer should accept, what the standalone equity/share is, and the maximum enterprise price under these assumptions.
+
+Answer key, after submission: year-2 TV 510; standalone EV about 488.29; standalone equity about 428.29; per share about $4.28; PV of synergy net of integration about 4.55; maximum enterprise price about 492.84; base-case incremental buyer value at the quote about 42.84. A valid recommendation also notes how financing, downside or integration risk could change the negotiated price.
+
+#### Early-game acceptance fixture — three liquidity decisions
+
+All amounts are in thousands. Present these as separate projects attached to campaign chapters 2, 3 and 6. They use the same analytical skill with different evidence and choices.
+
+| Stage | Exhibit and student task | Reveal and expected result |
+|---|---|---|
+| Guided | Begin with 16 cash and a 5 floor. Pay a supplier 18 in week 1 and payroll 6 in week 2. Collect 22 in week 3. Coach the student through week 1, then ask them to identify peak borrowing and whether a line capped at 10 is sufficient. | Pre-financing cash path −2, −8, 14. Peak borrowing 13 in week 2, leaving a 3 gap to the reserve under the offered line. Show the trough on the calendar. |
+| Independent | Begin with 22 cash and an 8 floor. Pay 16 in week 1, receive a customer deposit of 8 and pay 17 in week 2, then collect the remaining 18 in week 4. A bank line caps at 9. Assume same-week deposits are available before bills. Decide whether financing covers the plan and find the shortfall if the deposit slips until week 3. | With timely deposit, trough −3 and peak borrowing 11. Without deposit in week 2, trough −11 and peak borrowing 19. A 9 line leaves gaps of 2 and 10, respectively. Ask for a concrete adjustment to restore headroom. |
+| Independent transfer | Forecast a balanced date-end balance sheet. Assets include 10 minimum cash, 34 receivables, 24 inventory and 52 net fixed assets. Sources before a new loan are 26 payables/accruals, 14 existing debt and 63 closing equity including retained earnings. Ignore circularity. Calculate the new financing needed, then test a 7 reduction in inventory with sales and all other inputs fixed. | Assets total 120, sources 103, funding plug 17. With inventory lower, assets are 113 and loan need is 10. Explain why the balance-sheet plug and the intra-period cash trough answer distinct questions. |
+
+### 5. Open-book practice final
+
+After Chapter 10, open a fresh two-part board assessment. A student can start it from the learning map independently of the campaign balance. Build at least two authored, difficulty-matched forms for retesting. Do not show prepared answers, process cues or advisor feedback until submission. Show the full solution, including acceptable alternate approaches, after the student submits or ends the mock. Default untimed for accessibility; offer an optional practice timer with a configurable suggested duration. The actual exam duration and permitted external resources must come from instructor guidance before labeling them as such.
+
+| Section | Points | What to test |
+|---|---:|---|
+| Cash, financing and conceptual reasoning | 40 | Pro forma/financing gap (12), ratios/cash cycle/net assets (8), growth/EVA (8), financing and project-risk claims with justification (12) |
+| Integrated valuation and recommendation | 60 | Comparable choice, assumptions and WACC (18), FCF schedule (16), terminal value and discount timing (10), EV/equity/price or NPV and explicit recommendation (12), interpretation/sensitivity (4) |
+
+For valuation, present a supplied fallback discount rate on downstream parts where the question intends independent grading. Allow explicit follow-through credit when correctly applying a student's prior value to a later part. Apply penalties to the original mistake once. Use a rubric with separate numeric, method, timing, evidence and recommendation fields. A recommendation may be graded by explicit claim and rationale selections plus optional written working, avoiding fragile keyword grading. Show rounding tolerance and accept equivalent units. Preserve first-attempt result, assisted completion, retest and independently solved separately.
+
+Proposed in-game readiness benchmark: at least 80/100 overall, 70% in each section, and completed independent transfer checks across the core topic clusters. Flag specific gaps such as cash-cycle denominators, WACC inputs or terminal-value timing. Offer a short guided refresher and a fresh retest form. Allow students to finish the campaign at any learning level and resume practice later.
+
+### 6. Implementation and verification
+
+- Represent practice separately from company state. Record skill ID, project and variant IDs, stage, submitted assumptions and intermediate quantities, hint usage, score components, and completion timestamp. Seeded choices remain stable on reload. Preserve onboarding and original chapter saves when migrating.
+- Keep helpers available offline. Do not make a student's exam simulation depend on live market data or external services. Use instructor materials to align the skills, not as bundled questions or answer keys.
+- Test the guided and independent paths for each skill family, including a novice struggling on the first step, a correct independent answer, a correct method with arithmetic error, and a retest variant after failure.
+- Verify the mock can be completed with the Formula Book and scratchpad only. Confirm no guided annotations leak into independent projects, all solutions reconcile, retests differ meaningfully, and finance results carry through independently of the game outcome. Ask a classmate new to the topics to complete guidance and attempt a transfer project before tuning the readiness benchmark.
+
+### Source alignment
+
+The Dec. 4 valuation recitation (slides 3–8 and 13–14) supplies the valuation workflow, beta method, financing treatment, terminal timing and emphasis on independent timed practice. Sample Final I and solutions inform the cash cycle, deleveraging, DCF and expansion-option tasks. Sample Final II and solutions inform short explanations, comparable selection, standalone acquisition value and synergies. Sample Final III and solutions inform the pro forma, sustainable growth, leverage and EVA checks and the tax-credit investment case. Topics, datasets, fixtures and assessment weights above are original game design.

@@ -1,6 +1,6 @@
 # Millionaire Challenge — First Two Hours
 
-Build the playable Chapters 1–6 of Millionaire Challenge, a solo laptop-first financial management simulation. The main design is in `Millionaire_Challenge_Design.md`. Read this handoff and `asset-manifest.json` alongside it. Where the original art section conflicts with this handoff, use this handoff. The first six chapters are approximately two hours at the intended first-play pacing. The remaining chapters are described in the design for continuity.
+Build the playable Chapters 1–6 of Millionaire Challenge, a solo laptop-first financial management simulation. The main design is in `Millionaire_Challenge_Design_v2_Exam_Readiness.md`. Read this handoff and `asset-manifest.json` alongside it. Use Section 11 of the design for instruction, course conventions and assessment. Use this handoff for the approved visual assets. Implement the guided-to-independent progression in the first playable milestone. Chapters 7–10 and the open-book mock continue the campaign after the artwork covered by this pack. The first six chapters are approximately two hours at the intended first-play pacing. The remaining chapters are described in the design for continuity.
 
 ## Visual implementation
 
