@@ -27,7 +27,7 @@ describe('Chapter 1 · Open for Business', () => {
     expect([s.day, s.bal.cash, s.bal.ar, profit(s)]).toEqual([37, C(54_000), 0, C(4_000)]);
     s = run(s, act('check', { key: 'late', correct: false }));
     s = run(s, act('check', { key: 'late', correct: true }));
-    expect(s.checks.late).toMatchObject({ tries: 2, passed: true, first: false });
+    expect((s.checks as any).late).toMatchObject({ tries: 2, passed: true, first: false });
     expect(beat(s)).toBe('g1');
   });
 

@@ -92,8 +92,8 @@ describe('Chapter 2 · The Order That Is Too Big', () => {
     expect(s.bal.ar).toBe(0); expect(s.bal.ap).toBe(0); expect(s.bal.dep).toBe(0);
     const sc = E.score(log);
     expect(sc.chaptersDone).toBe(2); expect(sc.outcomes[2]).toBeCloseTo(98.3, 1);
-    expect(sc.readiness.map.S1).toMatchObject({ guided: true, independent: true });
-    expect(sc.readiness.map.S2.guided).toBe(true);
+    expect((sc.readiness.map as any).S1).toMatchObject({ guided: true, independent: true });
+    expect((sc.readiness.map as any).S2.guided).toBe(true);
   });
   it('guided submissions must be correct unless the step was revealed', () => {
     let s: any = E.replay(playThroughCh2().log.slice(0, 10)).s;
