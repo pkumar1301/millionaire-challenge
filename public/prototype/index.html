@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Millionaire Challenge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* VOICE game for classmates: a city-builder office sim, warm and clear, never noisy
+   IDEA a SimCity-2000-style isometric workshop with an advisor council and a bevelled tool chrome
+   PICTURE the Relay Crate workshop cutaway, live: shelves fill, crates stack, the van leaves, invoices pile up
+   COLOUR night-slate frame, warm putty panels, teal crates, amber task highlights, brick for money going out
+   TYPE Pixelify Sans for titles and labels, Atkinson Hyperlegible for everything you read
+   LAYOUT laptop: workshop left with advisors and calendar beneath, dashboard column right; phone: tabs */
+:root{color-scheme:dark;--bg:#151c1f;--frame:#1f292d;--panel:#ebe5d8;--panel2:#f6f2e9;--ink:#1d2324;--mute:#5c6461;--hi:#fffaf0;--lo:#9d978a;--teal:#14968c;--tealD:#0e6f68;--amber:#f2a516;--brick:#b8462a;--plum:#7b3f73;--navy:#2c3e66;--ochre:#c98a1e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.px{font-family:"Pixelify Sans","Atkinson Hyperlegible",monospace;font-weight:700;letter-spacing:.01em;margin:0}
+button{font:inherit;cursor:pointer}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.bev{background:var(--panel);border:2px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);box-shadow:0 0 0 1px #0b1012}
+.btn{min-height:44px;padding:8px 16px;border:2px solid;border-color:var(--hi) #7d776b #7d776b var(--hi);background:#ddd6c6;color:var(--ink);font-weight:700}
+.btn:active{border-color:#7d776b var(--hi) var(--hi) #7d776b}
+.btn.go{background:var(--amber);border-color:#ffe0a0 #a86d00 #a86d00 #ffe0a0}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:8px max(16px,2vw);background:#0f1517;color:#f3eee3;border-bottom:3px solid #000}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand h1{font-size:22px;color:var(--amber)}
+.brand span{font-size:14px;color:#b9c3bf}
+.stat{display:flex;flex-direction:column;line-height:1.15;background:none;border:0;color:inherit;padding:4px 8px;text-align:left;border-radius:3px;min-height:44px;justify-content:center}
+button.stat:hover{background:#243034}
+.stat small{font-size:13px;color:#9fb0ab}
+.stat b{font-size:17px}
+.menuB{background:#243034;color:#f3eee3;border:2px solid #3a4a4f;min-height:44px;padding:6px 14px}
+</style>
+<header class="top">
+  <div class="brand"><h1>Millionaire Challenge</h1><span>Relay Crate · <span id="chapName">Ch 1 · Open for Business</span></span></div>
+  <div class="stat"><small>Day</small><b class="num" id="tDay">0</b></div>
+  <button class="stat" id="tCash" title="Show where the cash figure comes from"><small>Bank cash</small><b class="num">$0</b></button>
+  <div class="stat"><small>Next payment</small><b class="num" id="tNext">None</b></div>
+  <div class="stat"><small>Orders due</small><b class="num" id="tOrders">0</b></div>
+  <button class="stat" id="tStake" title="Your ownership"><small>Your stake</small><b class="num">0%</b></button>
+  <button class="menuB px" id="menuBtn" aria-haspopup="dialog">Menu</button>
+</header>
+
+<style>
+.tabs{display:none;gap:6px;padding:8px 16px;background:var(--frame)}
+.tabs button{flex:1;min-height:44px;background:#2b373b;color:#e9e4d8;border:2px solid #3e4c51;font-weight:700}
+.tabs button[aria-selected=true]{background:var(--amber);color:#1d2324;border-color:#ffe0a0}
+.game{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:12px;padding:12px max(12px,1.5vw);max-width:1600px;margin:0 auto}
+.left{display:grid;gap:12px;align-content:start}
+.stage{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 50% 20%,#2d4a4c 0,#1b2a2d 60%,#141d20 100%);border:3px solid #000;aspect-ratio:960/600;min-height:300px}
+.stage>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.obj{position:absolute;left:10px;top:10px;max-width:min(360px,62%);padding:6px 10px;font-size:14px}
+.obj summary{cursor:pointer;list-style:none;min-height:32px;display:flex;flex-direction:column;justify-content:center}
+.obj summary::-webkit-details-marker{display:none}
+.obj summary small{color:var(--mute)}
+.obj ol{margin-top:6px}
+.obj h2{font-size:15px;margin-bottom:4px}
+.obj ol{margin:0;padding-left:20px}
+.obj li{line-height:1.35}
+.obj li.done{color:var(--mute);text-decoration:line-through}
+.obj li.now{font-weight:700}
+.zone{cursor:pointer}
+.zone .hit{fill:transparent;stroke:transparent;stroke-width:3}
+.zone:hover .hit,.zone:focus-visible .hit{stroke:#ffe3a3;fill:rgba(255,227,163,.08)}
+.zone:focus{outline:none}
+.zone.hl .hit{stroke:var(--amber);fill:rgba(242,165,22,.14);stroke-dasharray:10 6;animation:march 1s linear infinite}
+@keyframes march{to{stroke-dashoffset:-32}}
+.tag rect{fill:#0f1517;stroke:#3a4a4f}
+.zone.hl .tag rect{fill:var(--amber);stroke:#ffe0a0}
+.tag text{fill:#f3eee3;font:700 15px "Pixelify Sans",monospace}
+.zone.hl .tag text{fill:#1d2324}
+.arrow{animation:bob .9s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(-8px)}}
+.van.drive{animation:drive 2.4s ease-in forwards}
+@keyframes drive{60%{transform:translate(300px,173px);opacity:1}61%{opacity:0;transform:translate(300px,173px)}62%{transform:translate(0,0);opacity:0}100%{opacity:1;transform:translate(0,0)}}
+.coin{animation:coin 1.4s ease-in forwards}
+@keyframes coin{from{transform:translate(0,0);opacity:1}to{transform:translate(-260px,-330px);opacity:0}}
+.locs{display:flex;flex-wrap:wrap;gap:6px}
+.locs button{min-height:44px;padding:6px 12px;background:#2b373b;color:#e9e4d8;border:2px solid #3e4c51;font-size:15px}
+.locs button.hl{background:var(--amber);color:#1d2324;border-color:#ffe0a0;font-weight:700}
+</style>
+
+<nav class="tabs" role="tablist" aria-label="View">
+  <button role="tab" id="tabW" aria-selected="true">Workshop</button>
+  <button role="tab" id="tabD" aria-selected="false">Dashboard</button>
+</nav>
+
+<main class="game" id="game">
+<div class="left" id="leftCol">
+  <section class="stage" id="stage" aria-label="Workshop">
+    <svg id="scene" viewBox="0 0 960 600" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Isometric view of the Relay Crate workshop"></svg>
+    <div class="obj bev" id="objective"></div>
+  </section>
+  <div id="dlgWrap"></div>
+  <div class="locs" id="locs" aria-label="Workshop locations"></div>
+
+<style>
+.dlg{position:relative;display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;padding:12px;min-height:104px}
+.dlg .por{width:76px;height:76px;border:2px solid #000;background:#cfc7b5}
+.dlg h3{font-size:17px}
+.dlg h3 span{font:400 14px "Atkinson Hyperlegible",sans-serif;color:var(--mute);margin-left:6px}
+.dlg p{margin:4px 0 8px;max-width:70ch}
+.dlg .x{position:absolute;right:6px;top:6px;width:36px;height:36px;min-height:0;padding:0;background:none;border:0;font-size:20px;color:var(--mute)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pv{border-collapse:collapse;margin:2px 0 10px;font-size:15px;background:var(--panel2)}
+.pv th,.pv td{padding:4px 10px;border:1px solid #cfc7b5;text-align:right}
+.pv th:first-child,.pv td:first-child{text-align:left}
+.pv .up{color:var(--tealD);font-weight:700}
+.pv .dn{color:var(--brick);font-weight:700}
+.opts{display:grid;gap:6px;margin:6px 0 8px}
+.opts button{color:var(--ink);text-align:left;min-height:44px;padding:8px 12px;background:var(--panel2);border:2px solid #b9b19f;font-size:15px}
+.opts button:hover{border-color:var(--amber)}
+.fb{padding:8px 10px;margin:4px 0 8px;border-left:5px solid var(--teal);background:#e1f1ee}
+.fb.bad{border-color:var(--brick);background:#f6e2dc}
+.numin{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.numin input{font-size:16px;min-height:44px;width:12em;padding:6px 10px;border:2px solid #8f8879;background:#fff;color:var(--ink)}
+.lowbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:stretch}
+.advs{display:flex;gap:8px;flex-wrap:wrap;padding:8px}
+.adv{position:relative;color:var(--ink);display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;min-height:56px;background:var(--panel2);border:2px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);text-align:left}
+.adv svg{width:48px;height:48px;border:1px solid #000;background:#cfc7b5;flex:none}
+.adv b{display:block;font-size:15px;line-height:1.1}
+.adv small{font-size:13px;color:var(--mute)}
+.adv .new{position:absolute;top:-8px;right:-6px;background:var(--amber);color:#1d2324;font:700 12px "Pixelify Sans",monospace;padding:1px 6px;border:2px solid #000}
+.adv.lock{opacity:.6;cursor:default}
+.clock{display:flex;flex-direction:column;justify-content:center;gap:6px;padding:8px 12px}
+.clock .px{font-size:15px}
+</style>
+  <div class="lowbar">
+    <div class="advs bev" id="advs" aria-label="Advisors"></div>
+    <div class="clock bev"><span class="px" id="clockLbl">Day 0 · Week 1</span><button class="btn go" id="advBtn">Advance</button><small id="advWhy" style="font-size:13px;color:var(--mute);max-width:22ch"></small></div>
+  </div>
+
+<style>
+.tl{padding:10px 12px}
+.tl header{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-bottom:4px}
+.tl h2{font-size:17px}
+.tl .key{font-size:13px;color:var(--mute);display:flex;gap:12px;flex-wrap:wrap}
+.tl .key i{display:inline-block;width:22px;height:0;border-top:3px solid var(--teal);vertical-align:middle;margin-right:4px}
+.tl .key i.f{border-top-style:dashed}
+.tl .key i.c{border-top:3px dotted var(--brick)}
+.tl .tog{margin-left:auto;min-height:36px;padding:4px 10px;font-size:14px}
+.fig{position:relative;height:190px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:13px "Atkinson Hyperlegible",sans-serif;fill:#333b3c;paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.ev{cursor:pointer}
+.ttab{width:100%;border-collapse:collapse;font-size:14px}
+.ttab th,.ttab td{border-bottom:1px solid #cfc7b5;padding:4px 6px;text-align:right}
+.ttab th:first-child,.ttab td:first-child,.ttab td:nth-child(2),.ttab th:nth-child(2){text-align:left}
+.scroll{overflow-x:auto}
+</style>
+  <section class="tl bev" aria-labelledby="tlh">
+    <header><h2 id="tlh">Cash calendar · next 8 weeks</h2>
+      <span class="key"><span><i></i>Actual</span><span><i class="f"></i>Forecast, signed items only</span><span id="cfKey" hidden><i class="c"></i>If paid day 47</span></span>
+      <button class="btn tog" id="tlTog" aria-pressed="false">Table view</button></header>
+    <div class="fig" id="tlFig"><svg id="tlSvg" role="img" aria-label="Cash balance by day with dated payments"></svg></div>
+    <div class="scroll" id="tlTab" hidden></div>
+  </section>
+</div>
+
+<style>
+.dash{display:grid;gap:12px;align-content:start}
+.card{padding:10px 12px}
+.card.hl{box-shadow:0 0 0 4px var(--amber)}
+.card h2{font-size:17px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h2 button{font:700 13px "Atkinson Hyperlegible",sans-serif;background:none;border:0;color:var(--tealD);text-decoration:underline;min-height:32px;padding:0 2px}
+.big{font:700 clamp(28px,3vw,36px)/1.1 "Pixelify Sans",monospace}
+.rows{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;font-size:15px;margin-top:6px}
+.rows .d{color:var(--mute)}
+.rows .a{text-align:right}
+.in{color:var(--tealD)}.out{color:var(--brick)}
+.tagc{font-size:12px;border:1px solid currentColor;padding:0 4px;margin-left:4px;color:var(--mute)}
+.bs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.col{display:flex;flex-direction:column-reverse;height:150px;border:2px solid #000;background:var(--panel2)}
+.seg{display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;overflow:hidden;transition:height .5s}
+.seg span{padding:0 4px;text-align:center;line-height:1.1}
+.bsl{font-size:14px;margin-top:4px}
+.bsl div{display:flex;justify-content:space-between;gap:6px}
+.sw{display:inline-block;width:11px;height:11px;border:1px solid #000;margin-right:5px;vertical-align:-1px}
+.ok{margin-top:6px;font-size:14px;font-weight:700;color:var(--tealD)}
+.pc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.pc>div{background:var(--panel2);border:1px solid #cfc7b5;padding:6px 8px}
+.pc small{display:block;font-size:13px;color:var(--mute)}
+.pc b{font:700 22px "Pixelify Sans",monospace}
+.jr{font-size:14px;margin:6px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.jr li{background:var(--panel2);border:1px solid #cfc7b5;padding:4px 8px}
+.jr .m{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.jr .l{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 10px;color:var(--mute)}
+.lock{opacity:.6}
+.lockl{display:flex;justify-content:space-between;font-size:14px;border-top:1px solid #cfc7b5;padding-top:4px;margin-top:4px}
+.flash{animation:flash 1.2s}
+@keyframes flash{0%{background:var(--amber)}100%{background:transparent}}
+</style>
+<aside class="dash" id="dash" aria-label="Dashboard"></aside>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(5,9,10,.72);display:grid;place-items:center;padding:16px;z-index:20}
+.ov[hidden]{display:none}
+.modal{width:min(760px,100%);max-height:calc(100% - 32px);overflow:auto;padding:16px 18px;position:relative}
+.modal h2{font-size:26px;line-height:1.1;margin-bottom:6px}
+.modal h3{font-size:18px;margin:14px 0 6px}
+.modal .x{position:absolute;right:8px;top:8px;width:40px;height:40px;background:none;border:0;font-size:22px}
+.modal textarea{width:100%;min-height:110px;font:14px/1.4 ui-monospace,monospace;padding:8px;border:2px solid #8f8879;background:#fff;color:var(--ink)}
+.map{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.ch{padding:8px;background:var(--panel2);border:2px solid #b9b19f;font-size:14px}
+.ch b{display:block;font:700 15px "Pixelify Sans",monospace}
+.ch.done{border-color:var(--teal);background:#dcefeb}
+.ch.next{border-color:var(--amber);background:#fbecc8}
+.ch.lockd{opacity:.6}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.res>div{background:var(--panel2);border:1px solid #cfc7b5;padding:8px}
+.res small{display:block;color:var(--mute);font-size:13px}
+.res b{font:700 24px "Pixelify Sans",monospace}
+.src{width:100%;border-collapse:collapse;font-size:14px}
+.src th,.src td{padding:5px 6px;border-bottom:1px solid #cfc7b5;text-align:right}
+.src th:nth-child(-n+3),.src td:nth-child(-n+3){text-align:left}
+.log{display:grid;gap:6px;padding:0;margin:0;list-style:none}
+.log li{background:var(--panel2);border:1px solid #cfc7b5;padding:6px 8px;font-size:15px}
+.note{font-size:13px;color:var(--mute)}
+@media (max-width:1100px){.game{grid-template-columns:minmax(0,1fr) 330px}}
+@media (max-width:900px){
+  .tabs{display:flex}
+  .game{grid-template-columns:minmax(0,1fr)}
+  .game[data-tab=W] .dash{display:none}
+  .game[data-tab=D] .left{display:none}
+  .lowbar{grid-template-columns:minmax(0,1fr)}
+  .stage{aspect-ratio:auto;height:min(78vw,560px)}
+}
+@media (max-width:600px){
+  .top{gap:2px 8px}.brand h1{font-size:18px}.stat b{font-size:15px}
+  .stage{height:auto;aspect-ratio:auto;display:flex;flex-direction:column}
+  .stage>svg{position:relative;height:auto;aspect-ratio:960/600}
+  .obj{position:relative;left:0;top:0;max-width:none;margin:8px}
+  .dlg{grid-template-columns:52px minmax(0,1fr)}
+  .dlg .por{width:52px;height:52px}
+}
+</style>
+<div class="ov" id="ov" hidden><div class="modal bev" role="dialog" aria-modal="true" aria-labelledby="mTitle" id="modal"></div></div>
+
+<script>
+{
+/* ---------- money & helpers ---------- */
+const C=d=>Math.round(d*100);
+const fm=c=>{const v=Math.round(c/100);return (v<0?'−$':'$')+Math.abs(v).toLocaleString('en-US')};
+const fms=c=>(c>0?'+':c<0?'−':'')+'$'+Math.abs(Math.round(c/100)).toLocaleString('en-US');
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const $=id=>document.getElementById(id);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const ASSETS=['cash','ar','inv'], CLAIMS=['equity','revenue','cogs','payroll','rent'];
+const ACCT={cash:'Cash',ar:'Accounts receivable',inv:'Inventory',equity:'Contributed equity',revenue:'Sales',cogs:'Cost of crates sold',payroll:'Payroll',rent:'Rent'};
+const CHAPTERS=['Open for Business','The Order That Is Too Big','The First Backer','The Workshop Is Full','Rent by the Trip','The Bad Quarter','The Board Wants Its Money','Buy the Missing Piece','The Growth Trap','The Millionaire Decision'];
+const FIX={kits:200,kitCost:C(30),price:C(65),shipDay:7,terms:30,payroll:C(2000),payDay:14,rent:C(1000),rentDay:21,each:C(25000),shares:50000};
+
+/* ---------- domain: pure reducer ---------- */
+function init(){
+  return {v:1,day:0,chapter:1,bal:{cash:0,ar:0,inv:0,equity:0,revenue:0,cogs:0,payroll:0,rent:0},
+    txns:[],kits:0,crates:0,applied:[],invoices:[],unpaid:[],
+    holders:[],
+    schedule:[
+      {id:'ev-pay14',day:FIX.payDay,dir:'out',amt:FIX.payroll,label:'Payroll',acct:'payroll',status:'due'},
+      {id:'ev-rent21',day:FIX.rentDay,dir:'out',amt:FIX.rent,label:'Workshop rent',acct:'rent',status:'due'}],
+    flags:{capital:false,bought:false,built:false,shipped:false,collected:false},
+    checks:{where:{tries:0,passed:false,first:null},late:{tries:0,passed:false,first:null,stage:0}},
+    done:false};
+}
+function post(s,t){
+  let dr=0,cr=0;
+  for(const l of t.lines){dr+=l.dr||0;cr+=l.cr||0}
+  if(dr!==cr)throw new Error('Unbalanced transaction '+t.id);
+  for(const l of t.lines){
+    const debitNormal=ASSETS.includes(l.a)||['cogs','payroll','rent'].includes(l.a);
+    s.bal[l.a]+=debitNormal?(l.dr||0)-(l.cr||0):(l.cr||0)-(l.dr||0);
+  }
+  s.txns.push(t);
+}
+function settleTo(s,to){
+  for(let d=s.day+1;d<=to;d++){
+    const todays=s.schedule.filter(e=>e.day===d&&e.status==='due').sort((a,b)=>(a.dir==='in'?0:1)-(b.dir==='in'?0:1));
+    for(const e of todays){
+      if(e.dir==='in'){
+        post(s,{id:'tx-'+e.id,day:d,memo:e.label,lines:[{a:'cash',dr:e.amt},{a:'ar',cr:e.amt}]});
+        const inv=s.invoices.find(i=>i.id===e.inv);if(inv)inv.status='paid';
+        e.status='done';if(e.inv)s.flags.collected=true;
+      }else{
+        if(s.bal.cash<e.amt){s.unpaid.push(e.id);s.day=d;return {stop:'unpaid',ev:e}}
+        post(s,{id:'tx-'+e.id,day:d,memo:e.label,lines:[{a:e.acct,dr:e.amt},{a:'cash',cr:e.amt}]});
+        e.status='done';
+      }
+    }
+    s.day=d;
+  }
+  return {};
+}
+function nextEvent(s){return s.schedule.filter(e=>e.status==='due').sort((a,b)=>a.day-b.day)[0]}
+function reduce(s0,act){
+  if(s0.applied.includes(act.id))return {s:s0,dup:true};
+  const s=clone(s0);let err=null,info={};
+  switch(act.type){
+    case 'confirmCapital':
+      if(s.flags.capital){err='Capital is already deposited.';break}
+      post(s,{id:'tx-cap-you',day:s.day,memo:'Founder deposit: you',lines:[{a:'cash',dr:FIX.each},{a:'equity',cr:FIX.each}]});
+      post(s,{id:'tx-cap-dana',day:s.day,memo:'Founder deposit: Dana',lines:[{a:'cash',dr:FIX.each},{a:'equity',cr:FIX.each}]});
+      s.holders=[{name:'You',shares:FIX.shares},{name:'Dana (co-founder)',shares:FIX.shares}];
+      s.flags.capital=true;break;
+    case 'buyMaterials':
+      if(!s.flags.capital){err='Deposit the founder capital first.';break}
+      if(s.flags.bought){err='Kits are already on the shelves.';break}
+      if(s.bal.cash<FIX.kits*FIX.kitCost){err='Not enough cash.';break}
+      post(s,{id:'tx-kits',day:s.day,memo:'200 crate kits from supplier, paid in cash',lines:[{a:'inv',dr:FIX.kits*FIX.kitCost},{a:'cash',cr:FIX.kits*FIX.kitCost}]});
+      s.kits=FIX.kits;s.flags.bought=true;break;
+    case 'manufacture':
+      if(!s.kits){err='No kits to assemble.';break}
+      s.crates=s.kits;s.kits=0;s.flags.built=true;
+      info=settleTo(s,FIX.shipDay);break;
+    case 'ship':{
+      if(!s.crates){err='No finished crates to ship.';break}
+      const rev=s.crates*FIX.price,cost=s.bal.inv,due=s.day+FIX.terms;
+      post(s,{id:'tx-ship',day:s.day,memo:'Shipped 200 crates to Harbor Greens Co-op, invoice INV-001',lines:[{a:'ar',dr:rev},{a:'revenue',cr:rev}]});
+      post(s,{id:'tx-cogs',day:s.day,memo:'Cost of the 200 crates shipped',lines:[{a:'cogs',dr:cost},{a:'inv',cr:cost}]});
+      s.invoices.push({id:'INV-001',customer:'Harbor Greens Co-op',amt:rev,issued:s.day,due,status:'open'});
+      s.schedule.push({id:'ev-col-inv001',day:due,dir:'in',amt:rev,label:'Harbor Greens pays INV-001',inv:'INV-001',status:'due'});
+      s.crates=0;s.flags.shipped=true;break;}
+    case 'advance':{
+      const ev=nextEvent(s);
+      if(!s.flags.shipped){err='Ship the order before moving the calendar.';break}
+      if(!ev){err='Nothing scheduled.';break}
+      info=settleTo(s,ev.day);info.ev=ev;break;}
+    case 'check':{
+      const c=s.checks[act.key];if(c.passed){err='Already answered.';break}
+      c.tries++;if(c.first===null)c.first=!!act.correct;
+      if(act.correct)c.passed=true;else if(act.key==='late')c.stage=1;
+      if(act.key==='late'&&c.passed)s.done=true;
+      break;}
+    default:err='Unknown action';
+  }
+  if(err)return {s:s0,err};
+  s.applied.push(act.id);
+  return {s,info};
+}
+const profit=s=>s.bal.revenue-s.bal.cogs-s.bal.payroll-s.bal.rent;
+const claims=s=>s.bal.equity+profit(s);
+const assets=s=>s.bal.cash+s.bal.ar+s.bal.inv;
+
+function beat(s){
+  const f=s.flags;
+  if(!f.capital)return 'keys';if(!f.bought)return 'stock';if(!f.built)return 'make';if(!f.shipped)return 'ship';
+  if(s.day<FIX.payDay)return 'payroll';if(!s.checks.where.passed)return 'where';
+  if(s.day<FIX.rentDay)return 'rent';if(!f.collected)return 'collect';if(!s.checks.late.passed)return 'late';return 'done';
+}
+
+/* ---------- persistence ---------- */
+const KEY='millionaire-challenge-v1';
+let save={schema:1,runId:'run-'+Date.now().toString(36),actions:[],seen:[],log:[]};
+let S=init(),busy=false,ui={dlg:null,tab:'W',table:false,cf:false,lastBeat:null};
+function rebuild(){S=init();for(const a of save.actions){const r=reduce(S,a);S=r.s}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}}
+function load(){
+  let raw=window.claude?.hot?.data;
+  try{if(!raw||!raw.actions)raw=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){raw=null}
+  if(raw&&raw.schema===1&&Array.isArray(raw.actions)){save=Object.assign(save,raw);rebuild()}
+}
+window.claude?.hot?.snapshot?.(()=>save);
+let seq=0;
+function dispatch(type,extra={}){
+  if(busy)return null;busy=true;
+  const act=Object.assign({id:type+'-'+(save.actions.length+1)+'-'+(++seq),type},extra);
+  const r=reduce(S,act);busy=false;
+  if(r.err){say(null,r.err);return r}
+  if(!r.dup){S=r.s;save.actions.push(act);persist()}
+  return r;
+}
+
+/* ---------- isometric drawing ---------- */
+const U=34,OX=452,OY=150;
+const P=(x,y,z=0)=>[OX+(x-y)*U*0.866,OY+(x+y)*U*0.5-z*U];
+const pts=a=>a.map(p=>p.map(n=>n.toFixed(1)).join(',')).join(' ');
+function sh(hex,f){let n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;const m=f<0?0:255,a=Math.abs(f);r=Math.round(r+(m-r)*a);g=Math.round(g+(m-g)*a);b=Math.round(b+(m-b)*a);return `rgb(${r},${g},${b})`}
+function box(x,y,z,w,d,h,c,o={}){
+  const top=[P(x,y,z+h),P(x+w,y,z+h),P(x+w,y+d,z+h),P(x,y+d,z+h)];
+  const lf=[P(x,y+d,z),P(x+w,y+d,z),P(x+w,y+d,z+h),P(x,y+d,z+h)];
+  const rt=[P(x+w,y,z),P(x+w,y+d,z),P(x+w,y+d,z+h),P(x+w,y,z+h)];
+  const st=o.stroke||'#0d1416';
+  return `<g${o.op?` opacity="${o.op}"`:''}><polygon points="${pts(lf)}" fill="${o.l||c}" stroke="${st}" stroke-width="1"/><polygon points="${pts(rt)}" fill="${o.r||sh(c,-.3)}" stroke="${st}" stroke-width="1"/><polygon points="${pts(top)}" fill="${o.t||sh(c,.22)}" stroke="${st}" stroke-width="1"/></g>`;
+}
+const flat=(x,y,w,d,fill,z=0,extra='')=>`<polygon points="${pts([P(x,y,z),P(x+w,y,z),P(x+w,y+d,z),P(x,y+d,z)])}" fill="${fill}" ${extra}/>`;
+function person(x,y,shirt,hair,skin){
+  return box(x,y,0,.34,.3,.55,'#2a2f3a')+box(x-.04,y-.04,.55,.42,.38,.55,shirt)+box(x+.03,y+.01,1.1,.32,.3,.32,skin)+box(x+.02,y,1.36,.34,.32,.1,hair);
+}
+function crate(x,y,z){return box(x,y,z,.78,.78,.5,'#14968c',{t:'#3fc3b7'})+`<polygon points="${pts([P(x+.1,y+.78,z+.32),P(x+.68,y+.78,z+.32),P(x+.68,y+.78,z+.4),P(x+.1,y+.78,z+.4)])}" fill="#0b5953"/>`}
+function kit(x,y,z){return box(x,y,z,.7,.75,.5,'#c99a5b',{t:'#ddb67e'})}
+
+function drawScene(){
+  const s=S,b=beat(s),hl={keys:'office',stock:'stockroom',make:'production',ship:'dispatch',where:null}[b];
+  let o='';
+  // ground & road
+  o+=`<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fd6e0"/><stop offset="1" stop-color="#e8f3e9"/></linearGradient><pattern id="haz" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><rect width="14" height="14" fill="#2f3739"/><rect width="7" height="14" fill="#d79a17"/></pattern></defs>`;
+  o+=flat(13,4,6,8,'#3a4447');
+  for(let i=0;i<6;i++)o+=flat(13.3+i,7.8,.55,.25,'#e9e4d8',0.001);
+  // floor tiles
+  for(let x=0;x<13;x++)for(let y=0;y<11;y++){
+    const off=x<4.5&&y>=5;const base=off?((x+y)%2?'#7b5838':'#86613f'):((x+y)%2?'#9b968a':'#a39e92');
+    o+=flat(x,y,1,1,base,0,'stroke="#00000022" stroke-width="1"');
+  }
+  o+=flat(9.2,6.2,3.8,4.8,'url(#haz)',0.002,'opacity=".9"')+flat(9.5,6.5,3.2,4.2,'#9b968a',0.003);
+  // walls
+  o+=box(0,-.3,0,13,.3,3.2,'#d7cfbd',{l:'#e6dfcf',r:'#b8b09d'});
+  o+=box(-.3,-.3,0,.3,11.3,3.2,'#d7cfbd',{l:'#cfc6b2',r:'#c4bba7'});
+  o+=`<polygon points="${pts([P(0,0,1.7),P(13,0,1.7),P(13,0,2),P(0,0,2)])}" fill="#14968c"/>`;
+  o+=`<polygon points="${pts([P(0,0,1.7),P(0,11,1.7),P(0,11,2),P(0,0,2)])}" fill="#0e7c74"/>`;
+  for(const wx of [1,9.6])o+=`<polygon points="${pts([P(wx,0,2.15),P(wx+2.2,0,2.15),P(wx+2.2,0,3),P(wx,0,3)])}" fill="url(#sky)" stroke="#5a5446" stroke-width="2"/>`;
+  for(const wy of [1,7.5])o+=`<polygon points="${pts([P(0,wy,2.15),P(0,wy+2.2,2.15),P(0,wy+2.2,3),P(0,wy,3)])}" fill="url(#sky)" stroke="#5a5446" stroke-width="2"/>`;
+  // roller door on back wall
+  o+=`<polygon points="${pts([P(.6,0,0),P(3.4,0,0),P(3.4,0,1.55),P(.6,0,1.55)])}" fill="#8b8f8c" stroke="#3f4441" stroke-width="2"/>`;
+  for(let i=1;i<8;i++)o+=`<polyline points="${pts([P(.6,0,i*.19),P(3.4,0,i*.19)])}" stroke="#6c706d" stroke-width="2" fill="none"/>`;
+
+  const zone=(id,label,poly,inner,tagAt,sub)=>{
+    const on=hl===id;const [tx,ty]=tagAt;const w=Math.max(label.length,sub.length)*8.2+22;
+    return `<g class="zone${on?' hl':''}" data-loc="${id}" tabindex="0" role="button" aria-label="${esc(label+(sub?', '+sub:''))}"><polygon class="hit" points="${pts(poly)}"/>${inner}
+    <g class="tag"><rect x="${tx-w/2}" y="${ty-18}" width="${w}" height="${sub?40:24}" rx="3"/><text x="${tx}" y="${ty-1}" text-anchor="middle">${esc(label)}</text>${sub?`<text x="${tx}" y="${ty+17}" text-anchor="middle" style="font:400 13px 'Atkinson Hyperlegible',sans-serif">${esc(sub)}</text>`:''}</g>
+    ${on?`<g class="arrow"><polygon points="${tx-9},${ty-30} ${tx+9},${ty-30} ${tx},${ty-20}" fill="#f2a516" stroke="#000" stroke-width="2"/></g>`:''}</g>`;
+  };
+  // stockroom
+  let st='';
+  const slots=[];for(const ux of [4.9,8.9])for(const lv of [.12,.98,1.84])for(let k=0;k<4;k++)slots.push([ux+.15+k*.92,.35,lv+.08]);
+  const filled=Math.ceil(s.kits/FIX.kits*slots.length);
+  for(const ux of [4.9,8.9]){
+    st+=box(ux,.2,0,3.8,1.1,.08,'#5b4632');
+    for(const lv of [.98,1.84])st+=box(ux,.2,lv,3.8,1.1,.08,'#6d543b');
+    st+=box(ux,.2,0,.12,1.1,2.7,'#3a3f42')+box(ux+3.68,.2,0,.12,1.1,2.7,'#3a3f42');
+  }
+  slots.slice(0,filled).sort((a,b)=>a[2]-b[2]||a[0]-b[0]).forEach(p=>st+=kit(...p));
+  o+=zone('stockroom','Stockroom',[P(4.6,0),P(13,0),P(13,3.3),P(4.6,3.3)],st,P(8.8,1.5,3.6),s.kits?s.kits+' kits':'empty');
+  // office
+  let of='';
+  of+=box(.15,5.3,0,.8,.95,1.55,'#7f8a8d');
+  of+=box(3.1,5.4,0,.95,.95,.95,'#3b4447')+`<circle cx="${P(4.05,5.85,.5)[0]}" cy="${P(4.05,5.85,.5)[1]}" r="5" fill="#c9b07a" stroke="#000"/>`;
+  of+=box(1.1,6.9,0,2.3,1.05,.76,'#a8703f');
+  of+=box(1.55,7,.76,.95,.16,.6,'#20282b',{l:'#3a6f8f'});
+  if(s.invoices.some(i=>i.status==='open'))of+=flat(2.65,7.4,.55,.45,'#fbfaf5',.77,'stroke="#000"')+flat(2.8,7.42,.25,.08,'#f2a516',.78);
+  of+=box(2.05,8.35,0,.7,.7,.45,'#7b3f73');
+  of+=box(.3,10,0,.6,.6,.45,'#b8613a')+`<circle cx="${P(.6,10.3,1.05)[0]}" cy="${P(.6,10.3,1.05)[1]}" r="15" fill="#3f8a4a" stroke="#1c3b21"/>`;
+  of+=box(4.5,5,0,.08,6,1.1,'#bfe3ea',{op:.45,stroke:'#5d7f86'})+box(0,5,0,4.5,.08,1.1,'#bfe3ea',{op:.4,stroke:'#5d7f86'});
+  of+=person(3.35,8.3,'#7b3f73','#20151c','#a5714e');
+  o+=zone('office','Office',[P(0,5),P(4.5,5),P(4.5,11),P(0,11)],of,P(1.2,8,2.9),s.invoices.filter(i=>i.status==='open').length?'1 open invoice':'books & bank');
+  // production
+  let pr='';
+  pr+=box(5.4,4.4,0,3.2,1.4,.9,'#8a5a32',{t:'#b98552'});
+  pr+=box(5.7,4.6,.9,.5,.5,.25,'#c0392b')+box(6.5,4.7,.9,.9,.3,.12,'#7d8a8f');
+  if(s.kits||s.flags.built&&!s.flags.shipped)pr+=box(7.6,4.6,.9,.78,.78,.5,'#14968c',{t:'#3fc3b7',op:.95});
+  pr+=person(6.7,6.2,'#2c3e66','#2a1d14','#c48c63');
+  o+=zone('production','Production bench',[P(4.6,3.6),P(9,3.6),P(9,7.6),P(4.6,7.6)],pr,P(7,5.2,2.6),s.crates?s.crates+' crates done':(s.kits?'ready to build':'idle'));
+  // dispatch
+  let di='';
+  const cr=s.crates?24:0;let n=0;
+  for(const [px,py] of [[9.7,6.7],[11.3,6.7]]){
+    di+=box(px,py,0,1.6,1.6,.15,'#b98552');
+    for(let zz=0;zz<3;zz++)for(let yy=0;yy<2;yy++)for(let xx=0;xx<2;xx++){if(n++<cr)di+=crate(px+xx*.8,py+yy*.8,.15+zz*.5)}
+  }
+  const v=(x,y)=>box(x,y,.28,1.9,1.4,1.35,'#efece4',{l:'#f6f3ec',r:'#cfcbc1'})+`<polygon points="${pts([P(x,y+1.4,.7),P(x+1.9,y+1.4,.7),P(x+1.9,y+1.4,.9),P(x,y+1.4,.9)])}" fill="#14968c"/>`+box(x+1.9,y+.05,.28,.75,1.3,.95,'#efece4',{l:'#f6f3ec',r:'#cfcbc1'})+`<polygon points="${pts([P(x+2.65,y+.2,.75),P(x+2.65,y+1.2,.75),P(x+2.65,y+1.2,1.15),P(x+2.65,y+.2,1.15)])}" fill="#3a6f8f"/>`+[[x+.3,y+1.4],[x+2.1,y+1.4]].map(([a,b2])=>{const c=P(a,b2,.2);return `<ellipse cx="${c[0]}" cy="${c[1]}" rx="11" ry="8" fill="#111"/>`}).join('');
+  di+=`<g class="van" id="van">${v(9.6,9.1)}</g>`;
+  di+=person(12.4,7.2,'#c98a1e','#3b2314','#8d5a3b');
+  o+=zone('dispatch','Dispatch bay',[P(9.2,3.6),P(13,3.6),P(13,11),P(9.2,11)],di,P(11.4,8.6,3.3),s.crates?s.crates+' crates ready':(s.flags.shipped?'van back':'empty'));
+  $('scene').innerHTML=o;
+  $('scene').querySelectorAll('.zone').forEach(g=>{g.onclick=()=>clickLoc(g.dataset.loc);g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();clickLoc(g.dataset.loc)}}});
+}
+
+/* ---------- portraits ---------- */
+const PEOPLE={
+  priya:{name:'Priya',role:'Bookkeeper',shirt:'#7b3f73',skin:'#a5714e',hair:'#20151c',style:'bun'},
+  mateo:{name:'Mateo',role:'Operations lead',shirt:'#2c3e66',skin:'#c48c63',hair:'#2a1d14',style:'beard'},
+  elena:{name:'Elena',role:'Sales lead',shirt:'#c98a1e',skin:'#8d5a3b',hair:'#3b2314',style:'curly'},
+  sam:{name:'Sam',role:'Banker · Chapter 3',shirt:'#3b3f44',skin:'#e0b48e',hair:'#9a9a9a',style:'short',lock:true},
+  jordan:{name:'Jordan',role:'Investor rep · Chapter 3',shirt:'#5f6b35',skin:'#6e4630',hair:'#141414',style:'short',lock:true}
+};
+function portrait(k){
+  const p=PEOPLE[k];let hair='';
+  if(p.style==='bun')hair=`<rect x="18" y="12" width="28" height="12" fill="${p.hair}"/><rect x="26" y="5" width="12" height="9" fill="${p.hair}"/><rect x="16" y="18" width="6" height="18" fill="${p.hair}"/>`;
+  else if(p.style==='curly')hair=`<rect x="14" y="10" width="36" height="12" fill="${p.hair}"/><rect x="12" y="16" width="8" height="22" fill="${p.hair}"/><rect x="44" y="16" width="8" height="22" fill="${p.hair}"/>`;
+  else hair=`<rect x="18" y="12" width="28" height="9" fill="${p.hair}"/>`;
+  const beard=p.style==='beard'?`<rect x="21" y="33" width="22" height="9" fill="${p.hair}"/>`:'';
+  return `<svg viewBox="0 0 64 64" shape-rendering="crispEdges" aria-hidden="true"><rect width="64" height="64" fill="${p.lock?'#9f9a8e':'#d9cfbb'}"/><rect x="8" y="46" width="48" height="18" fill="${p.shirt}"/><rect x="26" y="44" width="12" height="8" fill="${p.skin}"/><rect x="20" y="16" width="24" height="28" fill="${p.lock?'#5e5a52':p.skin}"/>${p.lock?'':hair+beard+`<rect x="25" y="27" width="4" height="4" fill="#111"/><rect x="35" y="27" width="4" height="4" fill="#111"/><rect x="28" y="37" width="8" height="2" fill="#5a2a1f"/>`}${p.lock?'<text x="32" y="36" text-anchor="middle" font-size="16" fill="#e9e4d8" font-family="monospace">?</text>':''}</svg>`;
+}
+
+/* ---------- script: what each advisor says now ---------- */
+function guide(s){
+  const b=beat(s),cash=fm(s.bal.cash);
+  return ({
+    keys:{who:'priya',loc:'office',text:'The workshop keys are yours. You and Dana each pledged $25,000 for 50,000 shares apiece. The bank papers are on my desk in the office.',act:['Go to the office',()=>clickLoc('office')]},
+    stock:{who:'mateo',loc:'stockroom',text:'Harbor Greens Co-op wants 200 crates next week. Our shelves are empty. Kits cost $30 each, paid when we order. Shall we stock up?',act:['Open the stockroom',()=>clickLoc('stockroom')]},
+    make:{who:'mateo',loc:'production',text:'Kits are on the shelves. Assembly takes us the full week. Bring them to the bench when you are ready.',act:['Go to the bench',()=>clickLoc('production')]},
+    ship:{who:'elena',loc:'dispatch',text:'Two hundred crates, stacked and ready. Harbor Greens pays $65 a crate, 30 days after delivery. Load the van?',act:['Go to dispatch',()=>clickLoc('dispatch')]},
+    payroll:{who:'priya',loc:null,card:'cash',text:`We booked $7,000 of profit on that shipment, yet the bank still shows ${cash}. Payroll of $2,000 is due on day 14. Check the cash calendar, then advance.`,act:['Advance to day 14',()=>advance()]},
+    where:{who:'priya',loc:null,text:`Payroll is paid and cash is ${cash}. Harbor Greens still owes us $13,000. Where in the workshop is that money recorded? Click the spot.`},
+    rent:{who:'priya',loc:null,card:'bs',text:'Rent of $1,000 is due on day 21. Notice the balance sheet still balances: every dollar has a source.',act:['Advance to day 21',()=>advance()]},
+    collect:{who:'elena',loc:null,card:'cash',text:'Harbor Greens confirmed their payment run on day 37. Until then that $13,000 sits in receivables.',act:['Advance to day 37',()=>advance()]},
+    late:{who:'priya',loc:null},
+    done:{who:'priya',loc:null,text:'Chapter 1 is in the books. We are solvent, profitable and paid. Next up: an order five times our size.',act:['See chapter results',()=>results()]}
+  })[b];
+}
+
+/* ---------- dialogue box ---------- */
+function say(who,text,extra=''){
+  const p=who?PEOPLE[who]:PEOPLE.priya;
+  ui.dlg={who:who||'priya',html:`<p>${esc(text)}</p>${extra}`};
+  if(who&&text)logAdvice(who,text);
+  renderDlg();
+}
+function logAdvice(who,text){const k=who+':'+text.slice(0,60);if(!save.seen.includes(k)){save.seen.push(k);save.log.push({who,text,day:S.day});persist()}}
+function renderDlg(){
+  const w=$('dlgWrap');if(!ui.dlg){w.innerHTML='';return}
+  const p=PEOPLE[ui.dlg.who];
+  w.innerHTML=`<div class="dlg bev" role="region" aria-live="polite" aria-label="${esc(p.name)} says"><div class="por">${portrait(ui.dlg.who)}</div><div><h3>${esc(p.name)}<span>${esc(p.role)}</span></h3>${ui.dlg.html}</div><button class="x" aria-label="Close" id="dlgX">×</button></div>`;
+  $('dlgX').onclick=()=>{ui.dlg=null;renderDlg()};
+  (ui.dlg.bind||(()=>{}))();
+}
+function openGuide(who){
+  const g=guide(S);
+  if(beat(S)==='where')return askWhere();
+  if(beat(S)==='late')return askLate();
+  if(who&&who!==g.who){
+    const idle={priya:'The ledger is up to date. I will flag anything that needs you.',mateo:'The bench is clear. I will shout when production needs a decision.',elena:'Harbor Greens is our only customer so far. More leads are coming.'};
+    ui.dlg={who,html:`<p>${esc(idle[who])}</p><div class="acts"><button class="btn" id="dA">Who needs me?</button></div>`,bind:()=>{$('dA').onclick=()=>openGuide()}};
+    return renderDlg();
+  }
+  logAdvice(g.who,g.text);
+  ui.dlg={who:g.who,html:`<p>${esc(g.text)}</p>${g.act?`<div class="acts"><button class="btn go" id="dA">${esc(g.act[0])}</button></div>`:''}`,bind:()=>{if(g.act)$('dA').onclick=g.act[1]}};
+  renderDlg();
+}
+const pvRow=(l,a,b2)=>{const d=b2-a;return `<tr><td>${l}</td><td class="num">${fm(a)}</td><td class="num ${d>0?'up':d<0?'dn':''}">${fm(b2)}</td></tr>`};
+function preview(type){const r=reduce(S,{id:'preview',type});return r.s}
+function sheet(who,intro,type,btn,lines,note){
+  const n=preview(type);
+  const rows=lines.map(([l,f])=>pvRow(l,f(S),f(n))).join('');
+  ui.dlg={who,html:`<p>${esc(intro)}</p><table class="pv"><thead><tr><th>Preview</th><th>Now</th><th>After</th></tr></thead><tbody>${rows}</tbody></table>${note?`<p class="note">${esc(note)}</p>`:''}<div class="acts"><button class="btn go" id="dC">${esc(btn)}</button><button class="btn" id="dN">Not yet</button></div>`,
+    bind:()=>{$('dC').onclick=e=>{e.target.disabled=true;commit(type)};$('dN').onclick=()=>{ui.dlg=null;renderDlg()}}};
+  renderDlg();
+}
+const L={cash:['Bank cash',s=>s.bal.cash],eq:['Contributed equity',s=>s.bal.equity],inv:['Inventory',s=>s.bal.inv],ar:['Receivables',s=>s.bal.ar],pr:['Cumulative profit',profit],rev:['Sales',s=>s.bal.revenue]};
+
+function clickLoc(loc){
+  const b=beat(S);
+  if(b==='where')return answerWhere(loc);
+  if(b==='keys'){
+    if(loc!=='office')return say(owner(loc),'Let us start in the office. Priya has the bank paperwork.');
+    return sheet('priya','Both founder deposits are ready: $25,000 from you and $25,000 from Dana, each for 50,000 ordinary shares. Money in, and an equal claim on the company in return.','confirmCapital','Confirm both deposits',[L.cash,L.eq]);
+  }
+  if(b==='stock'){
+    if(loc!=='stockroom')return say(owner(loc),'First things first: we need kits on the shelves. The stockroom is along the back wall.');
+    return sheet('mateo','Order 200 crate kits at $30 each, $6,000 paid in cash today. We swap one asset, cash, for another, inventory.','buyMaterials','Buy 200 kits for $6,000',[L.cash,L.inv,L.pr],'No sale has happened, so profit does not move.');
+  }
+  if(b==='make'){
+    if(loc!=='production')return say(owner(loc),'The kits need assembling. Over to the production bench.');
+    return sheet('mateo','Assemble all 200 kits into crates. It takes the week, so the calendar moves from day 0 to day 7.','manufacture','Assemble 200 crates',[L.cash,L.inv,L.pr],'Inventory keeps its $6,000 cost. Kits simply become finished crates.');
+  }
+  if(b==='ship'){
+    if(loc!=='dispatch')return say(owner(loc),'The crates are waiting in the dispatch bay.');
+    return sheet('elena','Ship 200 crates to Harbor Greens at $65 each and send invoice INV-001 for $13,000, payable on day 37.','ship','Ship and invoice',[L.rev,L.pr,L.inv,L.ar,L.cash],'We earn the sale when the crates ship. The cash comes 30 days later.');
+  }
+  const info={office:`Ledger shows ${fm(S.bal.cash)} in the bank and ${fm(S.bal.ar)} owed by customers.`,stockroom:'Shelves are empty until the next order.',production:'Bench is idle.',dispatch:'The van is parked and ready.'};
+  say(owner(loc),info[loc]);
+}
+const owner=l=>({office:'priya',stockroom:'mateo',production:'mateo',dispatch:'elena'})[l];
+
+function commit(type){
+  const before={...S.bal};const r=dispatch(type);if(!r||r.err)return;
+  if(type==='ship'){const v=$('van');}
+  afterAction(type,before);
+}
+function afterAction(type,before){
+  const msg={
+    confirmCapital:['priya','Deposited. Cash and contributed equity both rose by $50,000. The two sides of the balance sheet always move together.'],
+    buyMaterials:['mateo','Shelves stocked. Cash fell to $44,000, inventory rose to $6,000. Profit is still zero.'],
+    manufacture:['mateo','Week done: 200 crates built. It is now day 7. Same $6,000 of inventory, now ready to sell.'],
+    ship:['elena','Van is out. We booked $13,000 of sales and $7,000 of profit, but the bank balance has not moved. That money is in receivables until day 37.']
+  }[type];
+  render(true,before);
+  if(type==='ship'){const v=document.querySelector('#van');if(v){v.classList.add('drive')}}
+  if(msg){ui.dlg={who:msg[0],html:`<p>${esc(msg[1])}</p><div class="acts"><button class="btn go" id="dA">Next</button></div>`,bind:()=>{$('dA').onclick=()=>openGuide()}};logAdvice(msg[0],msg[1]);renderDlg()}
+}
+function advance(){
+  const before={...S.bal};const r=dispatch('advance');if(!r||r.err)return;
+  render(true,before);
+  const ev=r.info.ev;
+  if(r.info.stop==='unpaid'){say('priya','We could not cover '+r.info.ev.label+'. The calendar stops here.');return}
+  if(ev&&ev.dir==='in'){coins();ui.dlg={who:'priya',html:`<p>${esc('Harbor Greens paid in full. Receivables went from $13,000 to zero and cash rose to '+fm(S.bal.cash)+'. Profit did not change today: it was earned on day 7.')}</p><div class="acts"><button class="btn go" id="dA">Next</button></div>`,bind:()=>{$('dA').onclick=()=>openGuide()}};return renderDlg()}
+  openGuide();
+}
+function coins(){
+  const sv=$('scene');const [x,y]=P(11,9,1.5);let g='';
+  for(let i=0;i<7;i++)g+=`<circle class="coin" cx="${x+i*8}" cy="${y-i*5}" r="9" fill="#f2c94c" stroke="#7a5a00" stroke-width="2" style="animation-delay:${i*.12}s"/>`;
+  sv.insertAdjacentHTML('beforeend',`<g>${g}</g>`);
+}
+
+/* ---------- concept checks ---------- */
+function askWhere(extra=''){
+  const t=`Payroll is paid and cash is ${fm(S.bal.cash)}. Harbor Greens still owes us $13,000. Where in the workshop is that money recorded? Click the spot, or pick it below.`;
+  logAdvice('priya',t);
+  ui.dlg={who:'priya',html:`<p>${esc(t)}</p>${extra}<div class="acts">${['office','stockroom','production','dispatch'].map(l=>`<button class="btn" data-w="${l}">${esc({office:'Office',stockroom:'Stockroom',production:'Production bench',dispatch:'Dispatch bay'}[l])}</button>`).join('')}</div>`,bind:()=>{document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>answerWhere(b.dataset.w))}};
+  renderDlg();
+}
+function answerWhere(loc){
+  const ok=loc==='office';dispatch('check',{key:'where',correct:ok});
+  if(!ok){
+    const hint={stockroom:'The stockroom holds goods we have not sold yet. Those crates are gone.',production:'The bench turns kits into crates. Nothing owed to us lives there.',dispatch:'Dispatch shipped the crates, but the record of what the customer owes is paperwork.'}[loc];
+    render();return askWhere(`<div class="fb bad">${esc(hint)} Try again.</div>`);
+  }
+  render();
+  ui.dlg={who:'priya',html:`<div class="fb">Right: invoice INV-001 sits on the office clipboard. It is an asset called accounts receivable. It is real and it counts toward profit, but you cannot pay wages with it yet.</div><div class="acts"><button class="btn go" id="dA">Next</button></div>`,bind:()=>{$('dA').onclick=()=>openGuide()}};
+  renderDlg();
+}
+function askLate(extra=''){
+  const c=S.checks.late;
+  if(c.stage===1){
+    ui.dlg={who:'priya',html:`${extra}<p>New question. Harbor Greens pays on day 47 instead of day 37. What would the bank balance be on day 40?</p><div class="numin"><label for="qN">Cash on day 40, $</label><input id="qN" inputmode="numeric" autocomplete="off" placeholder="e.g. 50000"><button class="btn go" id="qGo">Check</button></div><p class="note">Tip: switch on the day-47 line in the cash calendar.</p>`,
+      bind:()=>{const go=()=>{const v=Number(String($('qN').value).replace(/[^0-9.]/g,''));const ok=Math.abs(v-41000)<=Math.max(410,1);
+        if(!ok){return askLate(`<div class="fb bad">Not quite. List what has happened by day 40: deposits, kits, payroll, rent. The customer's $13,000 has not arrived.</div>`)}
+        dispatch('check',{key:'late',correct:true});render();finishLate('Yes: $41,000. Same profit, ten more days with $13,000 tied up in receivables.')};
+        $('qGo').onclick=go;$('qN').onkeydown=e=>{if(e.key==='Enter')go()}}};
+    return renderDlg();
+  }
+  const opts=[['a','Sales and profit for the order fall.',false],['b','Cash arrives later, and receivables stay on the books ten days longer. Sales and profit are unchanged.',true],['c','Inventory goes back up until the customer pays.',false],['d','Both profit and cash drop immediately.',false]];
+  ui.dlg={who:'priya',html:`<p>Suppose Harbor Greens had paid ten days later, on day 47. Which line changes?</p><div class="opts">${opts.map(o=>`<button data-o="${o[0]}">${esc(o[1])}</button>`).join('')}</div><button class="btn" id="cfB" aria-pressed="${ui.cf}">${ui.cf?'Hide':'Show'} the day-47 line on the calendar</button>`,
+    bind:()=>{document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const o=opts.find(x=>x[0]===b.dataset.o);dispatch('check',{key:'late',correct:o[2]});render();
+      if(o[2])finishLate('Exactly. The sale was earned when the crates shipped on day 7. Paying later only moves the day cash arrives.');
+      else{ui.cf=true;render();askLate(`<div class="fb bad">Not quite. Sales and profit were recorded on day 7, when the crates shipped. Look at the dotted line: only the cash path moves, and receivables stay at $13,000 ten days longer.</div>`)}});
+      $('cfB').onclick=()=>{ui.cf=!ui.cf;render();askLate()}}};
+  renderDlg();
+}
+function finishLate(t){ui.cf=true;render();ui.dlg={who:'priya',html:`<div class="fb">${esc(t)}</div><div class="acts"><button class="btn go" id="dA">See chapter results</button></div>`,bind:()=>{$('dA').onclick=()=>results()}};renderDlg()}
+
+/* ---------- forecast for calendar ---------- */
+function series(s,alt){
+  const actual=[];let cash=0;const byDay={};
+  for(const t of s.txns)for(const l of t.lines)if(l.a==='cash'){byDay[t.day]=(byDay[t.day]||0)+(l.dr||0)-(l.cr||0)}
+  for(let d=0;d<=s.day;d++){cash+=byDay[d]||0;actual.push([d,cash])}
+  const f=clone(s);if(alt){const e=f.schedule.find(e=>e.inv);if(e&&e.status==='due')e.day+=10}
+  const fc=[[s.day,s.bal.cash]];
+  for(let d=s.day+1;d<=56;d++){settleTo(f,d);fc.push([d,f.bal.cash])}
+  return {actual,fc};
+}
+function cfSeries(s){
+  // counterfactual: whole chapter with collection on day 47, from day 0
+  const pts2=[];let cash=0;const ev={0:C(50000)-C(6000),14:-FIX.payroll,21:-FIX.rent,47:FIX.kits*FIX.price};
+  for(let d=0;d<=56;d++){cash+=ev[d]||0;pts2.push([d,cash])}return pts2;
+}
+function drawTL(){
+  const sv=$('tlSvg'),W=sv.clientWidth,H=sv.clientHeight;if(!W)return;
+  const m={l:W<520?44:58,r:14,t:30,b:26},iw=W-m.l-m.r,ih=H-m.t-m.b;
+  const {actual,fc}=series(S);const max=C(60000);
+  const X=d=>m.l+d/56*iw,Y=v=>m.t+ih-Math.max(0,v)/max*ih;
+  let o='';
+  for(const v of [0,20000,40000,60000]){const y=Y(C(v));o+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="#cfc7b5"/><text x="${m.l-6}" y="${y+4}" text-anchor="end">${v?'$'+v/1000+'k':'$0'}</text>`}
+  for(let w=0;w<=8;w++){if(W<520&&w%2)continue;o+=`<text x="${X(w*7)}" y="${H-6}" text-anchor="${w===8?'end':'middle'}">${w?'Wk '+w:'Day 0'}</text>`}
+  o+=`<rect x="${X(S.day)}" y="${m.t}" width="${W-m.r-X(S.day)}" height="${ih}" fill="#00000008"/>`;
+  const path=a=>a.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join('');
+  const step=a=>{let d='';a.forEach((p,i)=>{d+=i?`L${X(p[0]).toFixed(1)},${Y(a[i-1][1]).toFixed(1)}L${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`:`M${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`});return d};
+  if(ui.cf)o+=`<path d="${step(cfSeries())}" fill="none" stroke="#b8462a" stroke-width="3" stroke-dasharray="2 5" stroke-linecap="round"/>`;
+  o+=`<path d="${step(fc)}" fill="none" stroke="#14968c" stroke-width="3" stroke-dasharray="8 6"/>`;
+  o+=`<path d="${step(actual)}" fill="none" stroke="#14968c" stroke-width="4"/>`;
+  o+=`<line x1="${X(S.day)}" x2="${X(S.day)}" y1="${m.t-6}" y2="${m.t+ih}" stroke="#1d2324" stroke-width="2"/><text x="${X(S.day)}" y="${m.t-12}" text-anchor="middle" style="font-weight:700">Today</text>`;
+  const evs=S.schedule.slice();if(S.flags.bought)evs.push({id:'k',day:0,dir:'out',amt:FIX.kits*FIX.kitCost,label:'Kits',status:'done'});
+  evs.forEach((e,i)=>{const x=X(e.day),y=m.t+ih-10;const c=e.dir==='in'?'#0e6f68':'#b8462a';
+    o+=`<g class="ev" tabindex="0" aria-label="${esc(`Day ${e.day}: ${e.label} ${e.dir==='in'?'+':'−'}${fm(e.amt)}, ${e.status==='done'?'settled':'scheduled'}`)}"><title>${esc(`Day ${e.day} · ${e.label} · ${e.dir==='in'?'+':'−'}${fm(e.amt)}`)}</title><rect x="${x-6}" y="${y-6}" width="12" height="12" transform="rotate(45 ${x} ${y})" fill="${e.status==='done'?c:'#fff'}" stroke="${c}" stroke-width="2"/>${W>=520||i%2===0?`<text x="${x+9}" y="${y-8}">${esc(e.label.split(' ')[0])} ${e.dir==='in'?'+':'−'}${Math.round(e.amt/100000)}k</text>`:''}</g>`});
+  sv.innerHTML=o;
+  // table
+  const rows=[...S.txns.filter(t=>t.lines.some(l=>l.a==='cash')).map(t=>{const amt=t.lines.filter(l=>l.a==='cash').reduce((a,l)=>a+(l.dr||0)-(l.cr||0),0);return [t.day,t.memo,amt,'Actual']}),
+    ...S.schedule.filter(e=>e.status==='due').map(e=>[e.day,e.label,e.dir==='in'?e.amt:-e.amt,'Scheduled'])].sort((a,b)=>a[0]-b[0]);
+  let run=0;$('tlTab').innerHTML=`<table class="ttab"><thead><tr><th>Day</th><th>Item</th><th>Status</th><th>Amount</th><th>Cash after</th></tr></thead><tbody>${rows.map(r=>{run+=r[2];return `<tr><td>${r[0]}</td><td>${esc(r[1])}</td><td>${r[3]}</td><td class="num">${fms(r[2])}</td><td class="num">${fm(run)}</td></tr>`}).join('')}</tbody></table>`;
+  $('cfKey').hidden=!ui.cf;
+}
+const tlRO=new ResizeObserver(()=>drawTL());
+
+/* ---------- dashboard ---------- */
+function renderDash(before){
+  const s=S,b=beat(s),g=guide(s)||{};
+  const up=s.schedule.filter(e=>e.status==='due').sort((a,b2)=>a.day-b2.day);
+  const P2=profit(s),A=assets(s);
+  const seg=(v,c,l)=>A>0&&v>0?`<div class="seg" style="height:${v/A*100}%;background:${c}"><span>${l}</span></div>`:'';
+  const cashFlow=s.bal.cash-s.bal.equity;
+  $('dash').innerHTML=`
+  <section class="card bev${g.card==='cash'?' hl':''}" id="cCash"><h2>Cash &amp; commitments <button data-src="cash">Source</button></h2>
+    <div class="big num" id="bigCash">${fm(s.bal.cash)}</div>
+    <div class="rows">${up.length?up.map(e=>`<span class="d num">Day ${e.day}</span><span>${esc(e.label)}<span class="tagc">signed</span></span><span class="a num ${e.dir==='in'?'in':'out'}">${e.dir==='in'?'+':'−'}${fm(e.amt)}</span>`).join(''):'<span class="d" style="grid-column:1/-1">Nothing scheduled.</span>'}</div>
+  </section>
+  <section class="card bev${g.card==='bs'?' hl':''}"><h2>Balance sheet <button data-src="bs">Source</button></h2>
+    <div class="bs"><div><div class="col" aria-hidden="true">${seg(s.bal.cash,'#14968c','Cash')}${seg(s.bal.ar,'#c98a1e','Receivables')}${seg(s.bal.inv,'#8a5a32','Inventory')}</div>
+      <div class="bsl"><div><span><i class="sw" style="background:#14968c"></i>Cash</span><b class="num">${fm(s.bal.cash)}</b></div><div><span><i class="sw" style="background:#c98a1e"></i>Receivables</span><b class="num">${fm(s.bal.ar)}</b></div><div><span><i class="sw" style="background:#8a5a32"></i>Inventory</span><b class="num">${fm(s.bal.inv)}</b></div></div></div>
+    <div><div class="col" aria-hidden="true">${seg(s.bal.equity,'#7b3f73','Founders')}${seg(P2,'#2c3e66','Retained profit')}</div>
+      <div class="bsl"><div><span><i class="sw" style="background:#7b3f73"></i>Contributed</span><b class="num">${fm(s.bal.equity)}</b></div><div><span><i class="sw" style="background:#2c3e66"></i>Retained profit</span><b class="num">${fm(P2)}</b></div><div><span>Debt</span><b class="num">$0</b></div></div></div></div>
+    <div class="ok">Assets ${fm(A)} = claims ${fm(claims(s))} ${A===claims(s)?'✓ balanced':'✗ out of balance'}</div>
+  </section>
+  <section class="card bev"><h2>Profit vs cash <button data-src="pl">Source</button></h2>
+    <div class="pc"><div><small>Profit so far</small><b class="num">${fm(P2)}</b></div><div><small>Cash from operations</small><b class="num">${fm(cashFlow)}</b></div></div>
+    <div class="rows"><span></span><span>Sales</span><span class="a num">${fm(s.bal.revenue)}</span><span></span><span>Cost of crates sold</span><span class="a num">${s.bal.cogs?'−'+fm(s.bal.cogs):'$0'}</span><span></span><span>Payroll</span><span class="a num">${s.bal.payroll?'−'+fm(s.bal.payroll):'$0'}</span><span></span><span>Rent</span><span class="a num">${s.bal.rent?'−'+fm(s.bal.rent):'$0'}</span></div>
+    <p class="note" style="margin:6px 0 0">Cash from operations excludes the founders' $50,000. The gap between the two numbers is working capital.</p>
+  </section>
+  <section class="card bev"><h2>Journal</h2>${s.txns.length?`<ul class="jr">${s.txns.slice(-5).reverse().map(t=>`<li><div class="m"><span>${esc(t.memo)}</span><span class="num">Day ${t.day}</span></div>${t.lines.map(l=>`<div class="l"><span>${ACCT[l.a]}</span><span class="num">${l.dr?'Dr '+fm(l.dr):''}</span><span class="num">${l.cr?'Cr '+fm(l.cr):''}</span></div>`).join('')}</li>`).join('')}</ul>`:'<p class="note">Every transaction you make lands here, debits equal to credits.</p>'}</section>
+  <section class="card bev lock" aria-label="Locked dashboard cards"><h2>Coming online</h2>
+    ${[['Costs & fuel','Ch 2'],['Demand & competition','Ch 2'],['Rates & credit','Ch 3'],['Shareholders & cap table','Ch 3'],['Markets & valuation','Ch 5']].map(r=>`<div class="lockl"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('')}</section>`;
+  $('dash').querySelectorAll('[data-src]').forEach(b2=>b2.onclick=()=>source(b2.dataset.src));
+  if(before&&before.cash!==s.bal.cash){$('bigCash').classList.add('flash')}
+}
+
+/* ---------- objective, top bar, advisors, locations ---------- */
+const STEPS=[['keys','Receive the keys: deposit founder capital'],['stock','Stock the shelves with 200 kits'],['make','Assemble the crates'],['ship','Ship and invoice Harbor Greens'],['payroll','Make payroll on day 14'],['where','Find where the money owed is recorded'],['rent','Pay rent on day 21'],['collect','Collect the invoice'],['late','Explain profit versus cash']];
+function renderTop(){
+  const s=S,b=beat(s),i=STEPS.findIndex(x=>x[0]===b);
+  const open=$('objective').querySelector('details')?.open?' open':'';
+  $('objective').innerHTML=`<details${open}><summary><h2>Objective: ship your first order</h2><small>${b==='done'?'All 9 steps done':`Step ${i+1} of 9: ${esc(STEPS[i][1])}`} · show all</small></summary><ol>${STEPS.map((x,k)=>`<li class="${b==='done'||k<i?'done':k===i?'now':''}">${x[1]}</li>`).join('')}</ol></details>`;
+  $('tDay').textContent=s.day;
+  $('tCash').querySelector('b').textContent=fm(s.bal.cash);
+  const n=nextEvent(s);$('tNext').textContent=n?`${n.dir==='in'?'+':'−'}${fm(n.amt)} · day ${n.day}`:'None';
+  $('tOrders').textContent=(s.flags.bought&&!s.flags.shipped)?'200 crates · day 7':'0';
+  $('tStake').querySelector('b').textContent=s.holders.length?'50% · 50,000 sh':'not issued';
+  $('clockLbl').textContent=`Day ${s.day} · Week ${Math.floor(s.day/7)+1}`;
+  const can=['payroll','rent','collect'].includes(b);const ev=nextEvent(s);
+  $('advBtn').disabled=!can;$('advBtn').textContent=can&&ev?`Advance to day ${ev.day}`:'Advance';
+  $('advWhy').textContent=can?ev.label:(b==='done'?'Chapter complete.':(['where','late'].includes(b)?'Answer the question first.':'Finish the current step first.'));
+  const g=guide(s)||{};
+  $('advs').innerHTML=Object.keys(PEOPLE).map(k=>{const p=PEOPLE[k];const nw=!p.lock&&g.who===k&&!(ui.dlg&&ui.dlg.who===k);return `<button class="adv${p.lock?' lock':''}" data-adv="${k}" ${p.lock?'aria-disabled="true"':''} aria-label="${esc(p.name+', '+p.role+(nw?', new advice':''))}">${portrait(k)}<span><b>${esc(p.name)}</b><small>${esc(p.role)}</small></span>${nw?'<span class="new">New</span>':''}</button>`}).join('')+`<button class="adv" id="logB" aria-label="Advice log"><span><b>Advice log</b><small>${save.log.length} notes</small></span></button>`;
+  $('advs').querySelectorAll('[data-adv]').forEach(x=>x.onclick=()=>{if(PEOPLE[x.dataset.adv].lock)return say('priya',`${PEOPLE[x.dataset.adv].name} joins once we look for outside money in Chapter 3.`);openGuide(x.dataset.adv)});
+  $('logB').onclick=showLog;
+  const hl=g.loc;
+  $('locs').innerHTML=[['office','Office'],['stockroom','Stockroom'],['production','Production bench'],['dispatch','Dispatch bay']].map(([k,l])=>`<button data-l="${k}" class="${hl===k?'hl':''}">${l}</button>`).join('');
+  $('locs').querySelectorAll('[data-l]').forEach(x=>x.onclick=()=>clickLoc(x.dataset.l));
+}
+function render(flash,before){
+  drawScene();renderTop();renderDash(flash?before:null);drawTL();
+  const b=beat(S);
+  if(ui.lastBeat!==b&&!ui.dlg){ui.lastBeat=b;openGuide()}ui.lastBeat=b;
+}
+
+/* ---------- modals ---------- */
+function modal(html,bind){$('modal').innerHTML=`<button class="x" id="mX" aria-label="Close">×</button>`+html;$('ov').hidden=false;$('mX').onclick=closeM;bind&&bind();$('mX').focus()}
+function closeM(){$('ov').hidden=true}
+$('ov').onclick=e=>{if(e.target.id==='ov')closeM()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ov').hidden)closeM()});
+function source(k){
+  const acc=k==='cash'?['cash']:k==='bs'?[...ASSETS,...CLAIMS]:['revenue','cogs','payroll','rent'];
+  const title=k==='cash'?'Where the cash figure comes from':k==='bs'?'Every balance-sheet posting':'Every profit-and-loss posting';
+  let run=0;
+  const rows=S.txns.flatMap(t=>t.lines.filter(l=>acc.includes(l.a)).map(l=>{const v=(l.dr||0)-(l.cr||0);if(k==='cash')run+=v;return `<tr><td>${t.day}</td><td>${esc(t.memo)}</td><td>${ACCT[l.a]}</td><td class="num">${l.dr?fm(l.dr):''}</td><td class="num">${l.cr?fm(l.cr):''}</td>${k==='cash'?`<td class="num">${fm(run)}</td>`:''}</tr>`}));
+  modal(`<h2 id="mTitle">${title}</h2><p class="note">Transaction ID, day and the two sides of each entry. Debits equal credits in every row group.</p><div class="scroll"><table class="src"><thead><tr><th>Day</th><th>Transaction</th><th>Account</th><th>Debit</th><th>Credit</th>${k==='cash'?'<th>Balance</th>':''}</tr></thead><tbody>${rows.join('')||'<tr><td colspan="6">No postings yet.</td></tr>'}</tbody></table></div>`);
+}
+function showLog(){modal(`<h2 id="mTitle">Advice log</h2><ul class="log">${save.log.slice().reverse().map(l=>`<li><b>${esc(PEOPLE[l.who].name)}</b>, day ${l.day}: ${esc(l.text)}</li>`).join('')||'<li>No advice yet.</li>'}</ul>`)}
+function chapterMap(){return `<div class="map">${CHAPTERS.map((c,i)=>`<div class="ch ${i===0?(S.done?'done':'next'):i===1&&S.done?'next':'lockd'}"><b>${i+1}. ${esc(c)}</b>${i===0?(S.done?'Complete':'In progress'):i===1?(S.done?'Unlocked · arrives in the next build':'Locked'):'Locked'}</div>`).join('')}</div>`}
+function results(){
+  const w=S.checks.where,l=S.checks.late;const first=[w.first,l.first].filter(Boolean).length;
+  const met=S.schedule.filter(e=>e.dir==='out'&&e.status==='done').length;
+  const outcome=Math.round(50*(S.flags.shipped?1:0)+30*(met/2)+20*(S.unpaid.length?0:1));
+  modal(`<h2 id="mTitle">Chapter 1 complete: Open for Business</h2><p>You shipped the first order, met every payment and got paid. Profit was earned on day 7; the cash arrived on day 37.</p>
+  <div class="res"><div><small>Bank cash</small><b class="num">${fm(S.bal.cash)}</b></div><div><small>Profit</small><b class="num">${fm(profit(S))}</b></div><div><small>Payments met</small><b>${met} of 2</b></div><div><small>Outcome score</small><b>${outcome}/100</b></div><div><small>Concepts, first try</small><b>${first} of 2</b></div><div><small>Concepts mastered</small><b>${[w.passed,l.passed].filter(Boolean).length} of 2</b></div></div>
+  <h3>The campaign</h3>${chapterMap()}
+  <h3>What you practised</h3><p>Profit versus cash · receivables · inventory at cost · the balance-sheet identity · reading a dated cash calendar.</p>
+  <div class="acts" style="margin-top:12px"><button class="btn go" id="rK">Keep exploring the workshop</button><button class="btn" id="rR">Replay Chapter 1</button></div>`,()=>{$('rK').onclick=closeM;$('rR').onclick=restart});
+}
+function restart(){save.actions=[];save.seen=[];save.log=[];save.runId='run-'+Date.now().toString(36);persist();ui={...ui,dlg:null,cf:false,lastBeat:null};rebuild();closeM();render()}
+$('menuBtn').onclick=()=>modal(`<h2 id="mTitle">Menu</h2><p class="note">Progress saves in this browser after every decision. Use a save code to move to another device.</p>
+  <h3>Campaign</h3>${chapterMap()}
+  <h3>Save code</h3><textarea id="sv" readonly aria-label="Save code">${esc(JSON.stringify({schema:save.schema,runId:save.runId,actions:save.actions}))}</textarea><div class="acts"><button class="btn" id="cp">Copy save code</button><span id="cpM" class="note"></span></div>
+  <h3>Load a save code</h3><textarea id="ld" aria-label="Paste a save code"></textarea><div class="acts"><button class="btn" id="ldB">Load</button><span id="ldM" class="note"></span></div>
+  <h3>Start over</h3><div class="acts"><button class="btn" id="rs">Restart Chapter 1</button></div>`,()=>{
+  $('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('sv').value);$('cpM').textContent='Copied.'}catch(e){$('sv').select();$('cpM').textContent='Select the text and copy it.'}};
+  $('ldB').onclick=()=>{try{const o=JSON.parse($('ld').value);if(o.schema!==1||!Array.isArray(o.actions))throw 0;let t=init();for(const a of o.actions){const r=reduce(t,a);if(r.err)throw 0;t=r.s}
+    save.actions=o.actions;save.runId=o.runId||save.runId;persist();rebuild();ui.dlg=null;ui.lastBeat=null;closeM();render()}catch(e){$('ldM').textContent='That save code is not valid. Nothing was changed.'}};
+  $('rs').onclick=restart;
+});
+$('tCash').onclick=()=>source('cash');
+$('tStake').onclick=()=>modal(`<h2 id="mTitle">Ownership</h2>${S.holders.length?`<table class="src"><thead><tr><th>Holder</th><th></th><th></th><th>Shares</th><th>Stake</th></tr></thead><tbody>${S.holders.map(h=>`<tr><td>${esc(h.name)}</td><td></td><td></td><td class="num">${h.shares.toLocaleString()}</td><td class="num">50%</td></tr>`).join('')}</tbody></table><p class="note">Book value of your half today: ${fm(claims(S)/2)}. The game values your stake properly once there is an outside price, from Chapter 3.</p>`:'<p>No shares issued yet. Deposit the founder capital in the office.</p>'}`);
+$('advBtn').onclick=()=>advance();
+$('tlTog').onclick=()=>{ui.table=!ui.table;$('tlTog').setAttribute('aria-pressed',ui.table);$('tlTog').textContent=ui.table?'Chart view':'Table view';$('tlFig').hidden=ui.table;$('tlTab').hidden=!ui.table;drawTL()};
+const setTab=t=>{ui.tab=t;$('game').dataset.tab=t;$('tabW').setAttribute('aria-selected',t==='W');$('tabD').setAttribute('aria-selected',t==='D');drawTL()};
+$('tabW').onclick=()=>setTab('W');$('tabD').onclick=()=>setTab('D');
+
+/* ---------- boot ---------- */
+const start=()=>{load();setTab('W');render();tlRO.observe($('tlFig'))};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start();
+}
+</script>
+</body>
+</html>

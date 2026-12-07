@@ -1,0 +1,22 @@
+/* Design tokens shared with the prototype. Final art swaps the scene, not these. */
+:root {
+  color-scheme: dark;
+  --bg: #151c1f; --panel: #ebe5d8; --panel2: #f6f2e9; --ink: #1d2324; --mute: #5c6461;
+  --hi: #fffaf0; --lo: #9d978a; --teal: #14968c; --tealD: #0e6f68; --amber: #f2a516; --brick: #b8462a;
+  --plum: #7b3f73; --navy: #2c3e66; --ochre: #c98a1e; --olive: #5f6b35; --charcoal: #3b3f44;
+  --font-display: "Pixelify Sans", "Atkinson Hyperlegible", monospace;
+  --font-body: "Atkinson Hyperlegible", system-ui, sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font-body); }
+h1, h2 { font-family: var(--font-display); margin: 0; }
+.shell { max-width: 960px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+.top { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: baseline; color: #f3eee3; }
+.top h1 { color: var(--amber); font-size: 24px; margin-right: auto; }
+.panel { background: var(--panel); border: 2px solid; border-color: var(--hi) var(--lo) var(--lo) var(--hi); padding: 12px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: inherit; min-height: 44px; padding: 8px 14px; background: #ddd6c6; color: var(--ink); border: 2px solid; border-color: var(--hi) #7d776b #7d776b var(--hi); cursor: pointer; }
+button.hl, button.go { background: var(--amber); font-weight: 700; }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.note, .note a { color: #b9c3bf; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
