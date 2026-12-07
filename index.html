@@ -35,36 +35,34 @@ button{font:inherit;cursor:pointer;color:inherit}
 </head>
 <body>
 <style>
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px max(14px,1.6vw);background:var(--bar);color:#fff}
-.brand{display:flex;align-items:center;gap:12px;margin-right:auto}
-.brand h1{font-size:clamp(20px,2.2vw,28px);letter-spacing:.02em;text-transform:uppercase}
-.brand small{color:#c5c8f0;font-size:14px}
-.chip{display:flex;align-items:center;gap:8px;background:var(--bar2);border:0;border-radius:10px;padding:4px 12px 4px 6px;min-height:44px;color:#fff;text-align:left}
+html,body{height:100%}
+body{display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100dvh;overflow:hidden}
+.top{display:flex;align-items:center;gap:10px;padding:6px max(12px,1.4vw);background:var(--bar);color:#fff;min-width:0}
+.brand{display:flex;align-items:baseline;gap:12px;margin-right:auto;min-width:0}
+.brand h1{font-size:clamp(18px,1.8vw,26px);letter-spacing:.02em;text-transform:uppercase;white-space:nowrap}
+.brand small{color:#c5c8f0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{display:flex;align-items:center;gap:8px;background:var(--bar2);border:0;border-radius:10px;padding:3px 12px 3px 6px;min-height:44px;color:#fff;text-align:left}
 button.chip:hover{background:#454c95}
 .chip small{display:block;font-size:12px;color:#c5c8f0;line-height:1.1}
-.chip b{font:600 17px "Fredoka",sans-serif;line-height:1.15}
-.menuB{background:transparent;border:2px solid #5a61a8;color:#fff;border-radius:10px;min-height:44px;padding:4px 14px;font-weight:700}
-</style>
-<header class="top">
-  <div class="brand"><h1>Millionaire Challenge</h1><small id="chapName">Chapter 1 · Open for Business</small></div>
-  <div class="chip"><img class="ico pix" src="img/icons/calendar.webp" alt=""><span><small>Day</small><b class="num" id="tDay">0</b></span></div>
-  <button class="chip" id="tCash" aria-label="Bank cash, show sources"><img class="ico pix" src="img/icons/cash.webp" alt=""><span><small>Bank cash</small><b class="num">$0</b></span></button>
-  <div class="chip"><img class="ico pix" src="img/icons/attention.webp" alt=""><span><small>Next payment</small><b class="num" id="tNext">None</b></span></div>
-  <div class="chip"><img class="ico pix" src="img/icons/contract.webp" alt=""><span><small>Orders due</small><b class="num" id="tOrders">0</b></span></div>
-  <button class="chip" id="tStake" aria-label="Ownership" hidden><img class="ico pix" src="img/icons/shareholders.webp" alt=""><span><small>Your stake</small><b class="num">—</b></span></button>
-  <button class="chip" id="tUser" aria-haspopup="dialog"><img class="ico pix" src="img/icons/shareholders.webp" alt=""><span><small>Account</small><b id="tUserN">Guest</b><span class="sync" id="tSync"></span></span></button>
-  <button class="menuB" id="lbBtn" aria-haspopup="dialog">Leaderboard</button>
-  <button class="menuB" id="menuBtn" aria-haspopup="dialog">Menu</button>
-</header>
-
-<style>
-.tabs{display:none;gap:6px;padding:8px 14px;background:var(--bar)}
-.tabs button{flex:1;min-height:44px;border-radius:10px;background:var(--bar2);color:#fff;border:0;font-weight:700}
-.tabs button[aria-selected=true]{background:var(--orange)}
-.game{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;padding:14px max(14px,1.6vw);max-width:1680px;margin:0 auto;align-items:start}
-.left{display:grid;gap:12px}
-.stageWrap{position:relative;display:flex;justify-content:center;background:#cfe7f4;border-radius:16px;overflow:hidden;border:3px solid var(--bar)}
-.stage{position:relative;width:min(100%,calc((100vh - 250px) * 2));aspect-ratio:1774/887}
+.chip b{font:600 16px "Fredoka",sans-serif;line-height:1.15;white-space:nowrap}
+.sync{font-size:11px;color:#c5c8f0;display:block;white-space:nowrap}
+.menuB{background:transparent;border:2px solid #5a61a8;color:#fff;border-radius:10px;min-height:44px;padding:4px 14px;font-weight:700;white-space:nowrap}
+.tiles{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;padding:8px max(12px,1.4vw);background:#2f3470}
+.tile{position:relative;display:flex;align-items:center;gap:8px;min-width:0;min-height:52px;padding:4px 10px 4px 6px;border-radius:12px;border:2px solid #4b5199;background:var(--panel);color:var(--ink);text-align:left}
+.tile:hover{border-color:var(--amber)}
+.tile .ico{width:30px;height:30px}
+.tile span{min-width:0;display:block}
+.tile small{display:block;font-size:12px;color:var(--mute);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile b{display:block;font:600 16px/1.2 "Fredoka",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .spark{flex:none;width:54px;height:24px;margin-left:auto}
+@media (max-width:1360px){.tile .spark{display:none}}
+@media (min-width:1361px){.tiles{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) repeat(6,minmax(0,1fr))}}
+.tile.hl{border-color:var(--amber);animation:pulse 1.2s ease-in-out infinite}
+.tile.lockt{opacity:.8;background:#e6e4f2}
+.tile.flash{animation:flash 1.2s}
+.game{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px;padding:8px max(12px,1.4vw) 10px;min-height:0}
+.stageWrap{position:relative;min-height:0;container-type:size;display:grid;place-items:center;background:#cfe7f4;border-radius:16px;overflow:hidden;border:3px solid var(--bar)}
+.stage{position:relative;width:min(100cqw,calc(100cqh * 1774 / 887));aspect-ratio:1774/887}
 .stage>.scene{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .prop{position:absolute;transform:translate(-50%,-100%);pointer-events:none;transition:opacity .4s}
 .prop.off{opacity:0}
@@ -77,33 +75,17 @@ button.chip:hover{background:#454c95}
 .hs.hl{background:var(--amber);color:var(--ink);border-color:var(--ink);animation:pulse 1.2s ease-in-out infinite}
 .hs.hl small{color:#3c3412}
 @keyframes pulse{50%{box-shadow:0 0 0 8px rgba(245,184,46,.45)}}
+@keyframes flash{from{background:var(--amber)}}
 .coin{position:absolute;width:3.2%;transform:translate(-50%,-50%);animation:coin 1.3s ease-in forwards}
 @keyframes coin{to{left:30%;top:40%;opacity:0}}
-.obj{position:absolute;left:10px;top:10px;max-width:min(340px,46%);background:rgba(251,248,242,.95);border:2px solid var(--bar);border-radius:12px;padding:6px 12px;font-size:14px;z-index:3}
+.obj{position:absolute;left:10px;top:10px;max-width:min(340px,40%);background:rgba(251,248,242,.95);border:2px solid var(--bar);border-radius:12px;padding:4px 12px;font-size:14px;z-index:3}
 .obj summary{cursor:pointer;list-style:none;min-height:36px;display:flex;flex-direction:column;justify-content:center}
 .obj summary::-webkit-details-marker{display:none}
-.obj h2{font-size:16px}
+.obj h2{font-size:15px}
 .obj summary small{color:var(--mute)}
 .obj ol{margin:6px 0 4px;padding-left:20px}
 .obj li.done{color:var(--mute);text-decoration:line-through}
 .obj li.now{font-weight:700}
-.locs{display:none}
-</style>
-<nav class="tabs" role="tablist" aria-label="View"><button role="tab" id="tabW" aria-selected="true">Workshop</button><button role="tab" id="tabD" aria-selected="false">Dashboard</button></nav>
-
-<main class="game" id="game">
-<div class="left">
-  <div class="stageWrap" id="stageWrap">
-    <div class="stage" id="stage" aria-label="Workshop">
-      <img class="scene pix" id="sceneImg" src="img/scene-workshop-start.webp" alt="Relay Crate's rented workshop: office, stockroom, production bench and dispatch bay">
-      <div id="props"></div>
-      <div id="hots" aria-label="Workshop locations"></div>
-    </div>
-    <div class="obj" id="objective"></div>
-    <div id="dlgWrap"></div>
-  </div>
-
-<style>
 .dlg{position:absolute;top:10px;bottom:10px;width:min(470px,42%);z-index:4;display:flex;flex-direction:column;background:var(--panel);border:3px solid var(--bar);border-radius:16px;box-shadow:0 10px 30px rgba(20,20,60,.35);overflow:hidden}
 .dlg.r{right:10px}.dlg.l{left:10px}
 .dlg .hd{display:grid;grid-template-columns:clamp(104px,11vw,168px) minmax(0,1fr);gap:12px;padding:12px;background:var(--lav)}
@@ -147,16 +129,22 @@ button.chip:hover{background:#454c95}
 .adv-go{display:flex;flex-direction:column;gap:4px;align-items:stretch}
 .adv-go .btn{font:600 18px "Fredoka",sans-serif;padding:8px 18px}
 .adv-go small{font-size:13px;color:var(--mute);text-align:center;max-width:24ch}
-</style>
-  <div class="lowbar">
-    <div class="advs" id="advs" aria-label="Advisors"></div>
-    <button class="bubble" id="bubble" aria-label="Open current advice"></button>
-    <div class="adv-go"><button class="btn go" id="advBtn">Advance ▶</button><small id="advWhy"></small></div>
-  </div>
-</div>
 
-<style>
-.dash{display:grid;gap:12px;align-content:start}
+.dlg{top:10px;bottom:auto;width:min(640px,52%);max-height:calc(100% - 20px);display:grid;grid-template-columns:clamp(84px,8.5vw,128px) minmax(0,1fr);gap:4px 14px;padding:12px 14px 12px 12px;overflow:auto;align-items:start}
+.dlg.wide{width:min(960px,76%)}
+.dlg .ph{border-width:2px}
+.dlg .who{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding-right:36px}
+.dlg .who h3{font-size:19px}
+.dlg .who .mood{margin:0}
+.dlg .role{flex-basis:100%;margin-top:-2px}
+.dlg .bd{padding:6px 0 0;overflow:visible}
+.dlg .pv{font-size:14px}.dlg .pv th,.dlg .pv td{padding:3px 8px}
+.dlg.wide .opt{grid-template-columns:repeat(2,minmax(0,1fr))}
+.lowbar{padding:6px 10px}
+.adv{width:clamp(50px,7.2vh,72px)}
+.bubble{min-height:48px;font-size:16px}
+@container (max-width:900px){.dlg{width:min(560px,62%)}.dlg.wide{width:calc(100% - 20px);left:10px;right:10px}.obj{max-width:36%}}
+@container (max-width:620px){.dlg,.dlg.wide{left:8px;right:8px;width:auto;top:auto;bottom:8px;max-height:calc(100% - 16px);grid-template-columns:64px minmax(0,1fr)}.dlg.wide .opt{grid-template-columns:minmax(0,1fr)}.obj{display:none}}
 .card{background:var(--panel);border:3px solid var(--bar);border-radius:16px;padding:12px 14px}
 .card.hl{box-shadow:0 0 0 4px var(--amber)}
 .card h2{font-size:20px;display:flex;justify-content:space-between;align-items:center;gap:8px;text-transform:uppercase;letter-spacing:.02em}
@@ -198,11 +186,14 @@ button.chip:hover{background:#454c95}
 .scroll{overflow-x:auto}
 .flash{animation:flash 1.2s}
 @keyframes flash{from{background:var(--amber)}}
-</style>
-<aside class="dash" id="dash" aria-label="Dashboard"></aside>
-</main>
 
-<style>
+.panel h2.ptitle{font-size:26px;margin-bottom:4px;padding-right:44px}
+.panel .fig{height:min(46vh,380px)}
+.panel .fig text{font-size:13px}
+.panel .split{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+.panel .col{height:min(40vh,300px)}
+.panel .bsl{font-size:15px}
+.panel .jr{max-height:60vh;overflow:auto}
 .ov{position:fixed;inset:0;background:rgba(20,22,50,.6);display:grid;place-items:center;padding:16px;z-index:40}
 .ov[hidden]{display:none}
 .modal{width:min(780px,100%);max-height:calc(100% - 32px);overflow:auto;padding:18px 20px;position:relative;background:var(--panel);border:3px solid var(--bar);border-radius:18px}
@@ -230,32 +221,50 @@ button.chip:hover{background:#454c95}
 .title h1{font-size:clamp(36px,5vw,60px);text-transform:uppercase;color:var(--bar);margin-bottom:8px}
 .title p{margin:0 0 14px}
 
-@media (max-width:1500px){.brand small{display:none}.brand h1{font-size:21px}.top{gap:6px 10px}}
-@media (max-width:1200px){
-  .game{grid-template-columns:minmax(0,1fr) 320px}
-  .stageWrap{flex-direction:column;align-items:stretch}
+
+.modal.panel{width:min(1100px,96vw);animation:grow .22s ease-out}
+@keyframes grow{from{transform:scale(.92);opacity:.4}}
+@media (max-width:1300px){.brand small{display:none}}
+@media (max-width:1100px){.tiles{grid-template-columns:repeat(8,minmax(108px,1fr));overflow-x:auto}.tile .spark{display:none}}
+@media (max-width:760px),(max-height:520px){
+  body{display:block;height:auto;overflow:auto}
+  .game{grid-template-rows:auto auto}
+  .stageWrap{height:auto;container-type:inline-size}
   .stage{width:100%}
-  .dlg{position:relative;top:auto;bottom:auto;left:auto;right:auto;width:auto;margin:10px;max-height:none}
-  .lowbar{grid-template-columns:minmax(0,1fr) auto}
-  .advs{grid-column:1/-1}
-  .adv{width:62px}
-}
-@media (max-width:900px){
-  .tabs{display:flex}
-  .game{grid-template-columns:minmax(0,1fr)}
-  .game[data-tab=W] .dash{display:none}
-  .game[data-tab=D] .left{display:none}
+  .top{flex-wrap:wrap}
   .lowbar{grid-template-columns:minmax(0,1fr)}
   .bubble::before{display:none}
+  .panel .split{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:600px){
-  .top{gap:4px 6px}.chip{padding:2px 8px 2px 4px}.chip .ico{width:22px;height:22px}.chip b{font-size:15px}
-  .obj{position:relative;left:auto;top:auto;max-width:none;margin:8px;order:2}
+  .chip{padding:2px 8px 2px 4px}.chip .ico{width:22px;height:22px}.chip b{font-size:15px}
   .hs{padding:2px 8px 2px 4px;font-size:13px;min-height:40px}.hs small{display:none}.hs .ico{width:20px;height:20px}
-  .adv{width:60px}
-  .dlg .hd{grid-template-columns:96px minmax(0,1fr)}
 }
 </style>
+<header class="top">
+  <div class="brand"><h1>Millionaire Challenge</h1><small id="chapName">Chapter 1 · Open for Business</small></div>
+  <button class="chip" id="tUser" aria-haspopup="dialog"><img class="ico pix" src="img/icons/shareholders.webp" alt=""><span><small>Account</small><b id="tUserN">Guest</b><span class="sync" id="tSync"></span></span></button>
+  <button class="menuB" id="lbBtn" aria-haspopup="dialog">Leaderboard</button>
+  <button class="menuB" id="menuBtn" aria-haspopup="dialog">Menu</button>
+</header>
+<nav class="tiles" id="tiles" aria-label="Company dashboard: select a tile to open it"></nav>
+<main class="game" id="game">
+  <div class="stageWrap" id="stageWrap">
+    <div class="stage" id="stage" aria-label="Workshop">
+      <img class="scene pix" id="sceneImg" src="img/scene-workshop-start.webp" alt="Relay Crate's rented workshop: office, stockroom, production bench and dispatch bay">
+      <div id="props"></div>
+      <div id="hots" aria-label="Workshop locations"></div>
+    </div>
+    <div class="obj" id="objective"></div>
+    <div id="dlgWrap"></div>
+  </div>
+  <div class="lowbar">
+    <div class="advs" id="advs" aria-label="Advisors"></div>
+    <button class="bubble" id="bubble" aria-label="Open current advice"></button>
+    <div class="adv-go"><button class="btn go" id="advBtn">Advance ▶</button><small id="advWhy"></small></div>
+  </div>
+</main>
+
 <style>
 .wb{position:fixed;inset:0;z-index:25;background:rgba(20,22,50,.62);display:grid;place-items:center;padding:12px}
 .wb[hidden]{display:none}

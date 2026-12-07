@@ -126,7 +126,7 @@ function mayaWorry() {
 
 /* ================= dialogue window ================= */
 function talk(who, mood, text, body = '', opts = {}) {
-  ui.dlg = { who, mood, html: `${text ? `<p>${esc(text)}</p>` : ''}${body}`, bind: opts.bind, loc: opts.loc };
+  ui.dlg = { who, mood, html: `${text ? `<p>${esc(text)}</p>` : ''}${body}`, bind: opts.bind, loc: opts.loc, wide: opts.wide };
   if (text) logAdvice(who, text); renderDlg(); renderTop();
 }
 function logAdvice(who, text) { const k = who + ':' + text.slice(0, 70); if (!save.seen.includes(k)) { save.seen.push(k); save.log.push({ who, text, day: S.day }); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ignore */ } } }
@@ -134,14 +134,13 @@ function renderDlg() {
   const w = $('dlgWrap'); if (!ui.dlg) { w.innerHTML = ''; return; }
   const p = PEOPLE[ui.dlg.who], m = ui.dlg.mood || 'normal';
   const loc = guide(S)?.loc || ui.dlg.loc; const side = loc && SCENE.anchors[loc] && SCENE.anchors[loc][0] > .5 ? 'l' : 'r';
-  w.innerHTML = `<section class="dlg ${side}" role="dialog" aria-modal="false" aria-labelledby="dlgN" aria-live="polite">
-    <div class="hd"><img class="ph" src="${face(ui.dlg.who, m)}" alt="${esc(p.short)}, ${MOODS[m].toLowerCase()}"><div><h3 id="dlgN">${esc(p.name)}</h3><div class="role">${esc(p.role)}</div><span class="mood ${m}">${MOODS[m]}</span></div></div>
-    <div class="bd">${ui.dlg.html}</div><button class="x" id="dlgX" aria-label="Close dialogue">×</button></section>`;
+  w.innerHTML = `<section class="dlg ${side}${ui.dlg.wide ? ' wide' : ''}" role="dialog" aria-modal="false" aria-labelledby="dlgN" aria-live="polite">
+    <img class="ph" src="${face(ui.dlg.who, m)}" alt="${esc(p.short)}, ${MOODS[m].toLowerCase()}"><div><div class="who"><h3 id="dlgN">${esc(p.name)}</h3><span class="role">${esc(p.role)}</span></div>
+    <div class="bd">${ui.dlg.html}</div></div><button class="x" id="dlgX" aria-label="Close dialogue">×</button></section>`;
   $('dlgX').onclick = () => { ui.dlg = null; renderDlg(); renderTop(); };
-  w.querySelectorAll('[data-card]').forEach(b => { b.onclick = () => focusCard(b.dataset.card); });
+  w.querySelectorAll('[data-card]').forEach(b => { b.onclick = () => openCard(b.dataset.card); });
   (ui.dlg.bind || (() => {}))();
 }
-function focusCard(k) { const el = $('card-' + k); if (!el) return; if (innerWidth <= 900) setTab('D'); el.classList.add('hl'); el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); setTimeout(() => el.classList.remove('hl'), 2200); }
 function openGuide(who) {
   const g = guide(S), b = E.beat(S);
   if (b === 'where') return askWhere(); if (b === 'late') return askLate(); if (b === 'c2check') return askWhy();
@@ -225,7 +224,7 @@ function askLate(extra = '') {
   }
   const opts = [['a', 'Sales and profit for the order fall.', false], ['b', 'Cash arrives later, and receivables stay on the books ten days longer. Sales and profit are unchanged.', true], ['c', 'Inventory goes back up until the customer pays.', false], ['d', 'Both profit and cash drop immediately.', false]];
   talk('priya', 'normal', '', `${extra}<p>Suppose Harbor Greens had paid ten days later, on day 47. Which line changes?</p><div class="opts">${opts.map(o => `<button data-o="${o[0]}">${esc(o[1])}</button>`).join('')}</div><button class="btn" id="cfB" aria-pressed="${ui.cf}">${ui.cf ? 'Hide' : 'Show'} the day-47 line on the forecast</button>`,
-    { bind: () => { document.querySelectorAll('[data-o]').forEach(b => { b.onclick = () => { const o = opts.find(x => x[0] === b.dataset.o); dispatch('check', { key: 'late', correct: o[2] }); if (o[2]) return finishLate('Exactly. The sale was earned when the crates shipped on day 7. Paying later only moves the day cash arrives.'); ui.cf = true; render(); askLate(`<div class="fb bad">Not quite. Sales and profit were recorded on day 7, when the crates shipped. On the forecast, only the cash line moves, and receivables stay at $13,000 ten days longer.</div>`); }; }); $('cfB').onclick = () => { ui.cf = !ui.cf; render(); askLate(); }; } });
+    { bind: () => { document.querySelectorAll('[data-o]').forEach(b => { b.onclick = () => { const o = opts.find(x => x[0] === b.dataset.o); dispatch('check', { key: 'late', correct: o[2] }); if (o[2]) return finishLate('Exactly. The sale was earned when the crates shipped on day 7. Paying later only moves the day cash arrives.'); ui.cf = true; render(); askLate(`<div class="fb bad">Not quite. Sales and profit were recorded on day 7, when the crates shipped. On the forecast, only the cash line moves, and receivables stay at $13,000 ten days longer.</div>`); }; }); $('cfB').onclick = () => { ui.cf = !ui.cf; render(); askLate(); if (ui.cf) openCard('cash'); }; } });
 }
 function finishLate(t) { ui.cf = true; render(); talk('priya', 'happy', '', `<div class="fb">${esc(t)}</div><div class="acts"><button class="btn go" id="dA">Next</button></div>`, { bind: () => { $('dA').onclick = () => { ui.cf = false; openGuide(); }; } }); }
 
@@ -235,7 +234,7 @@ function decideOrder() {
   const card = p => `<button class="optc" data-opt="${p.opt}"><b>${esc(E.ORDER_OPTIONS[p.opt])}</b><span class="m"><span>Profit vs declining <b>${fms(p.contribution)}</b></span><span>Cash low point <b class="${p.low < CH2.floor ? 'bad' : ''}">${fm(p.low)}</b> on day ${p.lowDay}</span><span>If Northfield pays 14 days late <b class="${p.lateLow < CH2.floor ? 'bad' : ''}">${fm(p.lateLow)}</b></span></span></button>`;
   talk('elena', 'normal', 'Pick how we take the order. Figures come from the forecast engine; nothing is committed until you choose.',
     `<p class="note">How the board scores this: up to 50 for profit relative to the best option, 30 if cash never falls below our ${fm(CH2.floor)} floor, 20 if it still holds when Northfield pays 14 days late.</p><div class="opt">${ps.map(card).join('')}</div>`,
-    { loc: 'office', bind: () => document.querySelectorAll('[data-opt]').forEach(b => { b.onclick = () => confirmOrder(b.dataset.opt); }) });
+    { loc: 'office', wide: true, bind: () => document.querySelectorAll('[data-opt]').forEach(b => { b.onclick = () => confirmOrder(b.dataset.opt); }) });
 }
 function confirmOrder(opt) {
   talk('elena', 'normal', `Confirm: ${E.ORDER_OPTIONS[opt]}?`, `<div class="acts"><button class="btn go" id="dC">Sign it</button><button class="btn" id="dN">Go back</button></div>`, { bind: () => {
@@ -443,40 +442,76 @@ function drawTL() {
   sv.innerHTML = o;
 }
 
-/* ================= dashboard ================= */
-function renderDash(before) {
-  const s = S, g = guide(s) || {}, up = s.schedule.filter(e => e.status === 'due' && e.dir !== 'deliver').sort((a, b) => a.day - b.day), P = E.profit(s), A = E.assets(s), n = up[0];
+/* ================= dashboard: one row of tiles, each opens a large panel ================= */
+const SOON = [['Costs and fuel', 'fuel', 'Ch 2'], ['Rates and credit', 'interest', 'Ch 3'], ['Shareholders', 'shareholders', 'Ch 3'], ['Markets and valuation', 'interest', 'Ch 5']];
+function sparkline() {
+  const a = seriesActual(S).slice(-40), f = seriesForecast(S, S.day + 28).slice(1), pts = [...a, ...f];
+  if (pts.length < 2) return '';
+  const vs = pts.map(p => p[1]), lo = Math.min(...vs, 0), hi = Math.max(...vs, 1), d0 = pts[0][0], d1 = pts[pts.length - 1][0] || 1;
+  const X = d => ((d - d0) / Math.max(1, d1 - d0)) * 52 + 1, Y = v => 22 - ((v - lo) / Math.max(1, hi - lo)) * 20;
+  const path = arr => arr.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
+  return `<svg class="spark" viewBox="0 0 54 24" aria-hidden="true"><path d="${path(a)}" fill="none" stroke="#14968c" stroke-width="2"/>${f.length ? `<path d="${path([a[a.length - 1] || f[0], ...f])}" fill="none" stroke="#14968c" stroke-width="1.6" stroke-dasharray="3 2"/>` : ''}</svg>`;
+}
+function renderTiles(before) {
+  const s = S, g = guide(s) || {}, n = E.nextEvent(s), P = E.profit(s), A = E.assets(s);
+  const del = s.schedule.filter(e => e.dir === 'deliver' && e.status === 'due');
+  const openInv = s.invoices.filter(i => i.status === 'open');
+  const ordersT = s.chapter === 1 ? (s.flags.shipped ? (openInv.length ? ['Invoices open', String(openInv.length)] : ['Orders', 'None']) : ['Orders · due day 7', '200']) : del.length ? [`Orders · due day ${del[0].day}`, String(del.reduce((x, e) => x + e.units, 0))] : openInv.length ? ['Invoices open', String(openInv.length)] : ['Orders', 'None'];
+  const nextT = n ? (n.dir === 'deliver' ? [`Next · day ${n.day}`, 'Delivery'] : [`Next · day ${n.day}`, `${n.dir === 'in' ? '+' : '−'}${fm(n.amt)}`]) : ['Next payment', 'None'];
+  const T = [
+    ['cash', 'calendar', `Week ${Math.floor(s.day / 7) + 1}`, `Day ${s.day}`, ''],
+    ['cash', 'cash', 'Bank cash', fm(s.bal.cash), sparkline(), 'bigCash'],
+    ['cash', 'attention', nextT[0], nextT[1], ''],
+    ['orders', 'contract', ordersT[0], ordersT[1], ''],
+    ['bs', 'inventory', `Balance sheet ${A === E.claims(s) ? '✓' : '✗'}`, fm(A), ''],
+    ['pl', 'interest', 'Profit', fm(P), ''],
+    ['jr', 'contract', 'Journal entries', String(s.txns.length), ''],
+    ['soon', 'shareholders', 'Coming soon', String(SOON.length), '', '', true],
+  ];
+  $('tiles').innerHTML = T.map(([k, ico, label, val, extra, id, lock]) => `<button class="tile${g.card === k && k !== 'soon' && !label.startsWith('Week') ? ' hl' : ''}${lock ? ' lockt' : ''}" data-card="${k}"${id ? ` id="${id}"` : ''} aria-label="${esc(label + ': ' + val + '. Open panel')}"><img class="ico pix" src="img/icons/${ico}.webp" alt=""><span><small>${esc(label)}</small><b class="num">${esc(val)}</b></span>${extra}</button>`).join('');
+  $('tiles').querySelectorAll('[data-card]').forEach(b => { b.onclick = () => openCard(b.dataset.card); });
+  if (before && before.cash !== s.bal.cash) $('bigCash')?.classList.add('flash');
+  if (ui.card && !$('ov').hidden) openCard(ui.card, true);
+}
+function openCard(k, refresh) {
+  const s = S, up = s.schedule.filter(e => e.status === 'due' && e.dir !== 'deliver').sort((a, b) => a.day - b.day), P = E.profit(s), A = E.assets(s), neg = v => v ? '−' + fm(v) : '$0';
   const seg = (v, c, l) => A > 0 && v > 0 ? `<div class="seg" style="height:${v / A * 100}%;background:${c}">${l}</div>` : '';
-  const rows = [...s.txns.filter(t => t.lines.some(l => l.a === 'cash')).map(t => [t.day, t.memo, t.lines.filter(l => l.a === 'cash').reduce((a, l) => a + (l.dr || 0) - (l.cr || 0), 0), 'Actual']), ...up.map(e => [e.day, e.label, e.dir === 'in' ? e.amt : -e.amt, 'Signed'])].sort((a, b) => a[0] - b[0]);
-  let run = 0;
-  const neg = v => v ? '−' + fm(v) : '$0';
-  $('dash').innerHTML = `
-  <section class="card${g.card === 'cash' ? ' hl' : ''}" id="card-cash" aria-labelledby="h-cash"><h2 id="h-cash">Cash forecast <button id="tlTog" aria-pressed="${ui.table}">${ui.table ? 'Chart' : 'Table'}</button></h2>
-    ${ui.table ? `<div class="scroll"><table class="ttab"><thead><tr><th>Day</th><th>Item</th><th>Amount</th><th>Cash after</th></tr></thead><tbody>${rows.map(r => { run += r[2]; return `<tr><td>${r[0]}</td><td>${esc(r[1])} <span class="note">${r[3]}</span></td><td class="num">${fms(r[2])}</td><td class="num">${fm(run)}</td></tr>`; }).join('')}</tbody></table></div>` :
-    `<div class="fig"><svg id="tlSvg" role="img" aria-label="Cash by day, actual and forecast, with dated payments"></svg></div><div class="key"><span><i></i>Actual</span><span><i class="f"></i>Forecast, signed items</span>${ui.cf && s.chapter === 1 ? '<span><i class="c"></i>If paid day 47</span>' : ''}</div>`}
-    <div class="lbl">Bank balance</div><div class="bal num" id="bigCash">${fm(s.bal.cash)}</div>
-    <div class="lbl">Next payment</div><div class="np"><img class="ico pix" src="img/icons/${n ? (n.dir === 'in' ? 'cash' : 'attention') : 'calendar'}.webp" alt=""><span>${n ? `${esc(n.label)} <span class="num">${n.dir === 'in' ? '+' : '−'}${fm(n.amt)}</span><small>Day ${n.day}</small>` : 'Nothing scheduled'}</span></div>
-    <button class="btn" style="margin-top:8px;width:100%" data-src="cash">Where the cash figure comes from</button>
-  </section>
-  <section class="card${g.card === 'bs' ? ' hl' : ''}" id="card-bs" aria-labelledby="h-bs"><h2 id="h-bs">Balance sheet <button data-src="bs">Source</button></h2>
-    <div class="bs"><div><div class="col" aria-hidden="true">${seg(s.bal.cash, '#14968c', 'Cash')}${seg(s.bal.ar, '#d08a1a', 'Receivables')}${seg(s.bal.inv, '#8a5a32', 'Inventory')}</div>
-      <div class="bsl"><div><span><i class="sw" style="background:#14968c"></i>Cash</span><b class="num">${fm(s.bal.cash)}</b></div><div><span><i class="sw" style="background:#d08a1a"></i>Receivables</span><b class="num">${fm(s.bal.ar)}</b></div><div><span><i class="sw" style="background:#8a5a32"></i>Inventory</span><b class="num">${fm(s.bal.inv)}</b></div></div></div>
-    <div><div class="col" aria-hidden="true">${seg(s.bal.equity, '#5b4bb0', 'Founders')}${seg(Math.max(0, P), '#262a5c', 'Profit')}${seg(s.bal.ap, '#9a6a00', 'Payables')}${seg(s.bal.dep, '#3a7d44', 'Deposits')}</div>
-      <div class="bsl"><div><span><i class="sw" style="background:#9a6a00"></i>Payables</span><b class="num">${fm(s.bal.ap)}</b></div><div><span><i class="sw" style="background:#3a7d44"></i>Deposits</span><b class="num">${fm(s.bal.dep)}</b></div><div><span><i class="sw" style="background:#5b4bb0"></i>Contributed</span><b class="num">${fm(s.bal.equity)}</b></div><div><span><i class="sw" style="background:#262a5c"></i>Retained</span><b class="num">${fm(P)}</b></div></div></div></div>
-    <div class="ok">Assets ${fm(A)} = claims ${fm(E.claims(s))} ${A === E.claims(s) ? '✓ balanced' : '✗ out of balance'}</div>
-  </section>
-  <section class="card" id="card-pl" aria-labelledby="h-pl"><h2 id="h-pl">Profit vs cash <button data-src="pl">Source</button></h2>
-    <div class="pc"><div><small>Profit so far</small><b class="num">${fm(P)}</b></div><div><small>Cash from operations</small><b class="num">${fm(s.bal.cash - s.bal.equity)}</b></div></div>
-    <div class="rows"><span></span><span>Sales</span><span class="a num">${fm(s.bal.revenue)}</span><span></span><span>Cost of crates sold</span><span class="a num">${neg(s.bal.cogs)}</span><span></span><span>Payroll</span><span class="a num">${neg(s.bal.payroll)}</span><span></span><span>Rent</span><span class="a num">${neg(s.bal.rent)}</span>${s.bal.freight ? `<span></span><span>Freight</span><span class="a num">${neg(s.bal.freight)}</span>` : ''}</div>
-    <p class="note" style="margin:6px 0 0">Cash from operations leaves out the founders’ $50,000. The gap between the two figures is working capital net of payables and deposits.</p>
-  </section>
-  <section class="card" aria-labelledby="h-j"><h2 id="h-j">Journal</h2>${s.txns.length ? `<ul class="jr">${s.txns.slice(-5).reverse().map(t => `<li><div class="m"><span>${esc(t.memo)}</span><span class="num">Day ${t.day}</span></div>${t.lines.map(l => `<div class="l"><span>${E.ACCT[l.a]}</span><span class="num">${l.dr ? 'Dr ' + fm(l.dr) : ''}</span><span class="num">${l.cr ? 'Cr ' + fm(l.cr) : ''}</span></div>`).join('')}</li>`).join('')}</ul>` : '<p class="note">Every transaction lands here, with debits equal to credits.</p>'}</section>
-  <section class="card lockc" aria-labelledby="h-l"><h2 id="h-l">Coming online</h2>
-    ${[['Costs and fuel', 'fuel', 'Ch 2'], ['Rates and credit', 'interest', 'Ch 3'], ['Shareholders', 'shareholders', 'Ch 3'], ['Markets and valuation', 'interest', 'Ch 5']].map(r => `<div class="lockl"><span><img class="ico pix" src="img/icons/${r[1]}.webp" alt="">${r[0]}</span><span>${r[2]}</span></div>`).join('')}</section>`;
-  $('dash').querySelectorAll('[data-src]').forEach(b => { b.onclick = () => source(b.dataset.src); });
-  $('tlTog').onclick = () => { ui.table = !ui.table; renderDash(); };
-  if (before && before.cash !== s.bal.cash) $('bigCash').classList.add('flash');
-  drawTL(); tlObserve();
+  let html = '';
+  if (k === 'cash') {
+    const rows = [...s.txns.filter(t => t.lines.some(l => l.a === 'cash')).map(t => [t.day, t.memo, t.lines.filter(l => l.a === 'cash').reduce((x, l) => x + (l.dr || 0) - (l.cr || 0), 0), 'Actual']), ...up.map(e => [e.day, e.label, e.dir === 'in' ? e.amt : -e.amt, 'Signed'])].sort((a, b) => a[0] - b[0]);
+    let run = 0;
+    html = `<h2 class="ptitle" id="mTitle">Cash forecast</h2><p class="note">Two weeks back and eight weeks ahead. Solid is what happened; dashed counts only signed items.${s.chapter === 2 ? ' The red dotted line is our $10,000 floor.' : ''}</p>
+      <div class="split"><div>${ui.table ? `<div class="scroll" style="max-height:min(46vh,380px);overflow:auto"><table class="ttab"><thead><tr><th>Day</th><th>Item</th><th>Amount</th><th>Cash after</th></tr></thead><tbody>${rows.map(r => { run += r[2]; return `<tr><td>${r[0]}</td><td>${esc(r[1])} <span class="note">${r[3]}</span></td><td class="num">${fms(r[2])}</td><td class="num">${fm(run)}</td></tr>`; }).join('')}</tbody></table></div>` :
+      `<div class="fig"><svg id="tlSvg" role="img" aria-label="Cash by day, actual and forecast, with dated payments"></svg></div><div class="key"><span><i></i>Actual</span><span><i class="f"></i>Forecast, signed items</span>${ui.cf && s.chapter === 1 ? '<span><i class="c"></i>If paid day 47</span>' : ''}</div>`}
+      <div class="acts" style="margin-top:8px"><button class="btn" id="tlTog" aria-pressed="${ui.table}">${ui.table ? 'Show chart' : 'Show as table'}</button><button class="btn" data-src="cash">Where the cash figure comes from</button>${s.chapter === 1 && s.flags.shipped ? `<button class="btn" id="cfT" aria-pressed="${ui.cf}">${ui.cf ? 'Hide' : 'Show'} “paid on day 47”</button>` : ''}</div></div>
+      <div><div class="lbl">Bank balance</div><div class="bal num">${fm(s.bal.cash)}</div><div class="lbl">Coming up</div><div class="rows">${up.length ? up.slice(0, 8).map(e => `<span class="d num">Day ${e.day}</span><span>${esc(e.label)}</span><span class="a num ${e.dir === 'in' ? 'in' : 'out'}">${e.dir === 'in' ? '+' : '−'}${fm(e.amt)}</span>`).join('') : '<span class="d" style="grid-column:1/-1">Nothing scheduled.</span>'}</div></div></div>`;
+  } else if (k === 'orders') {
+    const dels = s.schedule.filter(e => e.dir === 'deliver');
+    html = `<h2 class="ptitle" id="mTitle">Orders and invoices</h2><div class="split"><div><h3>Customer invoices</h3>${s.invoices.length ? `<table class="src"><thead><tr><th>Invoice</th><th>Customer</th><th>Issued</th><th>Due</th><th>Amount</th><th>Status</th></tr></thead><tbody>${s.invoices.map(i => `<tr><td>${esc(i.id)}</td><td>${esc(i.customer)}</td><td>Day ${i.issued}</td><td class="num">Day ${i.due}</td><td class="num">${fm(i.amt)}</td><td class="num">${i.status === 'paid' ? 'Paid' : s.day > i.due ? `${s.day - i.due} days late` : `Due in ${i.due - s.day} days`}</td></tr>`).join('')}</tbody></table>` : '<p class="note">No invoices yet.</p>'}</div>
+      <div><h3>Deliveries</h3>${dels.length ? `<div class="rows">${dels.map(e => `<span class="d num">Day ${e.day}</span><span>${esc(e.label)}</span><span class="a">${e.status === 'done' ? 'Delivered' : 'Scheduled'}</span>`).join('')}</div>` : `<p class="note">${s.chapter === 1 ? (s.flags.shipped ? '200 crates delivered on day 7.' : '200 crates for Harbor Greens, due day 7.') : 'No deliveries scheduled.'}</p>`}
+      <p class="note">Receivables today: ${fm(s.bal.ar)}. Customer deposits held: ${fm(s.bal.dep)}.</p></div></div>`;
+  } else if (k === 'bs') {
+    html = `<h2 class="ptitle" id="mTitle">Balance sheet · day ${s.day}</h2><div class="split"><div class="bs"><div><div class="col" aria-hidden="true">${seg(s.bal.cash, '#14968c', 'Cash')}${seg(s.bal.ar, '#d08a1a', 'Receivables')}${seg(s.bal.inv, '#8a5a32', 'Inventory')}</div>
+      <div class="bsl"><div><span><i class="sw" style="background:#14968c"></i>Cash</span><b class="num">${fm(s.bal.cash)}</b></div><div><span><i class="sw" style="background:#d08a1a"></i>Receivables</span><b class="num">${fm(s.bal.ar)}</b></div><div><span><i class="sw" style="background:#8a5a32"></i>Inventory</span><b class="num">${fm(s.bal.inv)}</b></div><div><span>Total assets</span><b class="num">${fm(A)}</b></div></div></div>
+      <div><div class="col" aria-hidden="true">${seg(s.bal.equity, '#5b4bb0', 'Founders')}${seg(Math.max(0, P), '#262a5c', 'Profit')}${seg(s.bal.ap, '#9a6a00', 'Payables')}${seg(s.bal.dep, '#3a7d44', 'Deposits')}</div>
+      <div class="bsl"><div><span><i class="sw" style="background:#9a6a00"></i>Payables</span><b class="num">${fm(s.bal.ap)}</b></div><div><span><i class="sw" style="background:#3a7d44"></i>Customer deposits</span><b class="num">${fm(s.bal.dep)}</b></div><div><span><i class="sw" style="background:#5b4bb0"></i>Contributed equity</span><b class="num">${fm(s.bal.equity)}</b></div><div><span><i class="sw" style="background:#262a5c"></i>Retained profit</span><b class="num">${fm(P)}</b></div><div><span>Total claims</span><b class="num">${fm(E.claims(s))}</b></div></div></div></div>
+      <div><div class="ok">Assets ${fm(A)} = claims ${fm(E.claims(s))} ${A === E.claims(s) ? '✓ balanced' : '✗ out of balance'}</div><p>Every transaction changes both sides by the same amount. Click below to see every posting behind these figures.</p><button class="btn" data-src="bs">Every balance-sheet posting</button></div></div>`;
+  } else if (k === 'pl') {
+    html = `<h2 class="ptitle" id="mTitle">Profit vs cash</h2><div class="split"><div><div class="pc"><div><small>Profit so far</small><b class="num">${fm(P)}</b></div><div><small>Cash from operations</small><b class="num">${fm(s.bal.cash - s.bal.equity)}</b></div></div>
+      <div class="rows" style="font-size:16px"><span></span><span>Sales</span><span class="a num">${fm(s.bal.revenue)}</span><span></span><span>Cost of crates sold</span><span class="a num">${neg(s.bal.cogs)}</span><span></span><span>Payroll</span><span class="a num">${neg(s.bal.payroll)}</span><span></span><span>Rent</span><span class="a num">${neg(s.bal.rent)}</span>${s.bal.freight ? `<span></span><span>Freight</span><span class="a num">${neg(s.bal.freight)}</span>` : ''}<span></span><b>Profit</b><b class="a num">${fm(P)}</b></div></div>
+      <div><p>Cash from operations leaves out the founders’ ${fm(s.bal.equity)}. The gap between profit and cash is working capital: receivables and inventory we have paid for, less payables and deposits others have given us.</p><button class="btn" data-src="pl">Every profit-and-loss posting</button></div></div>`;
+  } else if (k === 'jr') {
+    html = `<h2 class="ptitle" id="mTitle">Journal</h2><p class="note">Newest first. Debits equal credits in every entry.</p>${s.txns.length ? `<ul class="jr">${s.txns.slice().reverse().map(t => `<li><div class="m"><span>${esc(t.memo)}</span><span class="num">Day ${t.day}</span></div>${t.lines.map(l => `<div class="l"><span>${E.ACCT[l.a]}</span><span class="num">${l.dr ? 'Dr ' + fm(l.dr) : ''}</span><span class="num">${l.cr ? 'Cr ' + fm(l.cr) : ''}</span></div>`).join('')}</li>`).join('')}</ul>` : '<p>No transactions yet.</p>'}`;
+  } else {
+    html = `<h2 class="ptitle" id="mTitle">Coming online</h2><p>New panels unlock as the company grows.</p>${SOON.map(r => `<div class="lockl"><span><img class="ico pix" src="img/icons/${r[1]}.webp" alt="">${r[0]}</span><span>${r[2]}</span></div>`).join('')}`;
+  }
+  ui.card = k;
+  modal(html, () => {
+    $('modal').querySelectorAll('[data-src]').forEach(b => { b.onclick = () => { ui.card = null; source(b.dataset.src); }; });
+    if ($('tlTog')) $('tlTog').onclick = () => { ui.table = !ui.table; openCard('cash'); };
+    if ($('cfT')) $('cfT').onclick = () => { ui.cf = !ui.cf; openCard('cash'); };
+    if ($('tlSvg')) { drawTL(); tlObserve(); }
+  }, 'panel', refresh);
 }
 let tlRO = null; function tlObserve() { const f = document.querySelector('.fig'); if (!f) return; if (!tlRO) tlRO = new ResizeObserver(() => drawTL()); tlRO.disconnect(); tlRO.observe(f); }
 
@@ -491,12 +526,6 @@ function renderTop() {
   const open = $('objective').querySelector('details')?.open ? ' open' : '';
   $('objective').innerHTML = `<details${open}><summary><h2>${s.chapter === 1 ? 'Objective: ship your first order' : 'Objective: take on Northfield safely'}</h2><small>${done ? `All ${list.length} steps done` : `Step ${i + 1} of ${list.length}: ${esc(list[i]?.[1] || '')}`} · show all</small></summary><ol>${list.map((x, k) => `<li class="${done || k < i ? 'done' : k === i ? 'now' : ''}">${x[1]}</li>`).join('')}</ol></details>`;
   $('chapName').textContent = `Chapter ${s.chapter} · ${E.CHAPTERS[s.chapter - 1]}`;
-  $('tDay').textContent = `${s.day} · Wk ${Math.floor(s.day / 7) + 1}`;
-  $('tCash').querySelector('b').textContent = fm(s.bal.cash);
-  $('tNext').textContent = n ? `${n.dir === 'in' ? '+' : n.dir === 'deliver' ? '' : '−'}${n.dir === 'deliver' ? 'Delivery' : fm(n.amt)} · day ${n.day}` : 'None';
-  const del = s.schedule.filter(e => e.dir === 'deliver' && e.status === 'due');
-  $('tOrders').textContent = s.chapter === 1 ? (s.flags.shipped ? '0' : '200 · day 7') : del.length ? `${del.reduce((a, e) => a + e.units, 0)} · day ${del[0].day}` : '0';
-  $('tStake').querySelector('b').textContent = s.holders.length ? '50%' : 'not issued';
   const can = ['payroll', 'rent', 'collect', 'c2run'].includes(b);
   $('advBtn').disabled = !can; $('advBtn').textContent = can && n ? `Advance to day ${n.day} ▶` : 'Advance ▶';
   $('advWhy').textContent = can ? n.label : (done ? 'Chapter complete' : 'Finish the current step first');
@@ -506,13 +535,13 @@ function renderTop() {
   $('bubble').innerHTML = `${esc(g.short || '')}<small>${esc(PEOPLE[g.who || 'priya'].short)} · tap to hear more</small>`;
 }
 function render(before) {
-  drawScene(); renderTop(); renderDash(before);
+  drawScene(); renderTop(); renderTiles(before);
   const b = E.beat(S); if (ui.lastBeat !== b && !ui.dlg && $('wb').hidden) { ui.lastBeat = b; openGuide(); } ui.lastBeat = b;
 }
 
 /* ================= modals ================= */
-function modal(html, bind) { $('modal').innerHTML = `<button class="x" id="mX" aria-label="Close">×</button>` + html; $('ov').hidden = false; $('mX').onclick = closeM; bind?.(); $('mX').focus(); }
-function closeM() { $('ov').hidden = true; }
+function modal(html, bind, cls = '', quiet = false) { if (cls !== 'panel') ui.card = null; $('modal').className = 'modal' + (cls ? ' ' + cls : ''); $('modal').innerHTML = `<button class="x" id="mX" aria-label="Close">×</button>` + html; $('ov').hidden = false; $('mX').onclick = closeM; bind?.(); if (!quiet) $('mX').focus(); }
+function closeM() { $('ov').hidden = true; ui.card = null; }
 $('ov').onclick = e => { if (e.target.id === 'ov') closeM(); };
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('ov').hidden) closeM(); else if (!$('wb').hidden) closeWB(); else if (ui.dlg) { ui.dlg = null; renderDlg(); renderTop(); } });
 function source(k) {
@@ -561,18 +590,15 @@ $('menuBtn').onclick = () => modal(`<h2 id="mTitle">Menu</h2><p class="note">${u
   <h3>Start over</h3><div class="acts">${S.chapter === 2 ? '<button class="btn" id="rc">Restart Chapter 2 from its checkpoint</button>' : ''}<button class="btn" id="rs">Start a new company</button></div>
   <h3>Save code</h3><p class="note">For moving a guest save between browsers.</p><textarea id="sv" readonly aria-label="Save code">${esc(JSON.stringify({ schema: 2, runId: save.runId, actions: save.actions }))}</textarea><div class="acts"><button class="btn" id="cp">Copy save code</button><span id="cpM" class="note"></span></div>
   <h3>Load a save code</h3><textarea id="ld" aria-label="Paste a save code"></textarea><div class="acts"><button class="btn" id="ldB">Load</button><span id="ldM" class="note"></span></div>`, () => {
-  $('mOwn').onclick = () => $('tStake').click();
+  $('mOwn').onclick = ownership;
   $('mLM').onclick = learningMap; $('mFB').onclick = () => formulaBook(); $('lgB').onclick = showLog;
   $('cp').onclick = async () => { try { await navigator.clipboard.writeText($('sv').value); $('cpM').textContent = 'Copied.'; } catch { $('sv').select(); $('cpM').textContent = 'Select the text and copy it.'; } };
   $('ldB').onclick = () => { try { const o = JSON.parse($('ld').value); if (o.schema !== 2 || !Array.isArray(o.actions) || E.replay(o.actions).error) throw new Error('bad'); save.actions = o.actions; save.runId = o.runId || save.runId; persist(); rebuild(); ui.dlg = null; ui.lastBeat = null; closeM(); render(); } catch { $('ldM').textContent = 'That save code is not valid. Nothing was changed.'; } };
   $('rs').onclick = () => restart(false); if ($('rc')) $('rc').onclick = () => restart(true);
 });
-$('tCash').onclick = () => source('cash');
-$('tStake').onclick = () => modal(`<h2 id="mTitle">Ownership</h2>${S.holders.length ? `<table class="src"><thead><tr><th>Holder</th><th></th><th></th><th>Shares</th><th>Stake</th></tr></thead><tbody>${S.holders.map(h => `<tr><td>${esc(h.name)}</td><td></td><td></td><td class="num">${h.shares.toLocaleString()}</td><td class="num">50%</td></tr>`).join('')}</tbody></table><p class="note">Book value of your half today: ${fm(E.claims(S) / 2 - (S.bal.ap + S.bal.dep) / 2)}. Your stake gets a market value once an outside investor prices the company.</p>` : '<p>No shares issued yet. Deposit the founder capital in the office.</p>'}`);
+const ownership = () => modal(`<h2 id="mTitle">Ownership</h2>${S.holders.length ? `<table class="src"><thead><tr><th>Holder</th><th></th><th></th><th>Shares</th><th>Stake</th></tr></thead><tbody>${S.holders.map(h => `<tr><td>${esc(h.name)}</td><td></td><td></td><td class="num">${h.shares.toLocaleString()}</td><td class="num">50%</td></tr>`).join('')}</tbody></table><p class="note">Book value of your half today: ${fm(E.claims(S) / 2 - (S.bal.ap + S.bal.dep) / 2)}. Your stake gets a market value once an outside investor prices the company.</p>` : '<p>No shares issued yet. Deposit the founder capital in the office.</p>'}`);
 $('advBtn').onclick = () => advance();
 $('bubble').onclick = () => openGuide();
-const setTab = t => { ui.tab = t; $('game').dataset.tab = t; $('tabW').setAttribute('aria-selected', t === 'W'); $('tabD').setAttribute('aria-selected', t === 'D'); drawTL(); };
-$('tabW').onclick = () => setTab('W'); $('tabD').onclick = () => setTab('D');
 
 /* ================= accounts and leaderboard ================= */
 function accountModal(tab = 'in') {
@@ -632,7 +658,7 @@ function titleScreen(hasSave) {
 }
 async function start() {
   const had = load() && save.actions.length > 0;
-  setTab('W'); drawScene(); renderTop(); renderDash(); titleScreen(had);
+  drawScene(); renderTop(); renderTiles(); titleScreen(had);
   await checkAccount();
   if (ui.user) await adoptAccountSave();
   titleScreen(save.actions.length > 0);
