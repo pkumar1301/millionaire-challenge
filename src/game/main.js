@@ -56,7 +56,7 @@ function dispatch(type, extra = {}) {
   const act = Object.assign({ id: `${type}-${save.actions.length + 1}-${Date.now().toString(36)}${++seq}`, type }, extra);
   const r = E.reduce(S, act); busy = false;
   if (r.err) { talk('priya', 'normal', r.err); return r; }
-  if (!r.dup) { S = r.s; save.actions.push(act); persist(); }
+  if (!r.dup) { S = r.s; save.actions.push(act); persist(); if (type === 'bvSubmit' || type === 'startChapter' || /^done\d+$/.test(E.beat(S))) syncNow({ milestone: true }); }
   return r;
 }
 async function api(path, opts = {}) {
@@ -65,15 +65,33 @@ async function api(path, opts = {}) {
   if (!res.ok) throw Object.assign(new Error(body.error || `Request failed (${res.status})`), { status: res.status });
   return body;
 }
-let syncTimer = null;
+// Cloud saves are rationed: the free storage tier allows about 2,000 writes a month for the whole class.
+// Every action saves on this device at once; the account copy updates at milestones (a finished chapter,
+// a Board Vote), at most every five minutes otherwise, and when the tab is hidden or closed.
+const SYNC_EVERY = 5 * 60 * 1000;
+let syncTimer = null, dirty = false, syncing = false, synced = -1;
 function scheduleSync() {
-  if (!ui.user) { setSync(ui.online ? 'Saved on this device' : 'Saved on this device'); return; }
-  clearTimeout(syncTimer); setSync('Saving…');
-  syncTimer = setTimeout(async () => {
-    try { await api('progress', { method: 'PUT', body: JSON.stringify({ runId: save.runId, actions: save.actions }) }); setSync('Saved to your account'); }
-    catch (e) { setSync(e.status === 401 ? 'Signed out' : 'Not synced, will retry'); if (e.status !== 401 && e.status !== 422) setTimeout(scheduleSync, 8000); }
-  }, 1200);
+  if (!ui.user) { setSync('Saved on this device'); return; }
+  if (save.actions.length === synced) return;
+  dirty = true; setSync('Saved here · account in a few minutes');
+  if (!syncTimer) syncTimer = setTimeout(() => syncNow(), SYNC_EVERY);
 }
+async function syncNow({ milestone = false, keepalive = false } = {}) {
+  if (!ui.user || syncing || save.actions.length === synced) return;
+  clearTimeout(syncTimer); syncTimer = null; syncing = true; const n = save.actions.length;
+  const body = JSON.stringify({ runId: save.runId, actions: save.actions, milestone });
+  try {
+    if (keepalive && body.length < 60000) { fetch('/api/progress', { method: 'PUT', credentials: 'same-origin', keepalive: true, headers: { 'content-type': 'application/json', 'x-mc': '1' }, body }); synced = n; dirty = false; return; }
+    setSync('Saving to your account…');
+    await api('progress', { method: 'PUT', body }); synced = n; dirty = save.actions.length !== n; setSync('Saved to your account');
+  } catch (e) {
+    setSync(e.status === 401 ? 'Signed out' : 'Not synced, will retry');
+    if (e.status !== 401 && e.status !== 422 && !syncTimer) syncTimer = setTimeout(() => syncNow(), 60000);
+  } finally { syncing = false; }
+}
+const onHide = () => { if (dirty) syncNow({ keepalive: true }); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') onHide(); });
+window.addEventListener('pagehide', onHide);
 function setSync(t) { ui.sync = t; const el = $('tSync'); if (el) el.textContent = t; }
 async function checkAccount() {
   try { const r = await api('auth?op=me'); ui.online = true; ui.user = r.user; } catch { ui.online = false; ui.user = null; }
@@ -87,15 +105,15 @@ function renderUser() {
 async function adoptAccountSave() {
   let remote = null; try { remote = (await api('progress')).save; } catch { return; }
   const local = save.actions.length, rem = remote?.actions?.length || 0;
-  if (!rem) { scheduleSync(); return; }
+  if (!rem) { syncNow({ milestone: true }); return; }
   if (!local || remote.runId === save.runId && rem >= local) return useRemote(remote);
   const rs = E.replay(remote.actions).s;
   modal(`<h2 id="mTitle">Which progress should we keep?</h2><p>Your account has a saved company and this browser has a different one.</p>
     <div class="res"><div><small>Account save</small><b>Ch ${rs.chapter} · day ${rs.day}</b></div><div><small>This browser</small><b>Ch ${S.chapter} · day ${S.day}</b></div></div>
     <div class="acts" style="margin-top:12px"><button class="btn go" id="kR">Use the account save</button><button class="btn" id="kL">Keep this browser’s and upload it</button></div>`,
-  () => { $('kR').onclick = () => { useRemote(remote); closeM(); }; $('kL').onclick = () => { scheduleSync(); closeM(); }; });
+  () => { $('kR').onclick = () => { useRemote(remote); closeM(); }; $('kL').onclick = () => { syncNow({ milestone: true }); closeM(); }; });
 }
-function useRemote(remote) { save.actions = remote.actions; save.runId = remote.runId || save.runId; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ignore */ } rebuild(); ui.dlg = null; ui.lastBeat = null; render(); }
+function useRemote(remote) { save.actions = remote.actions; synced = remote.actions.length; save.runId = remote.runId || save.runId; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ignore */ } rebuild(); ui.dlg = null; ui.lastBeat = null; render(); }
 
 /* ================= story: who speaks, how they feel ================= */
 function guide(s) {
@@ -293,7 +311,7 @@ function pickVariant(ex, avoid) {
 function openWorkbook(id, opts = {}) {
   const ex = EXERCISES[id];
   Object.assign(wb, { ex, variant: opts.variant || pickVariant(ex), mode: opts.mode || ex.stage, i: 0, answers: {}, steps: {}, fresh: null, done: false, last: null });
-  ui.dlg = null; renderDlg();
+  ui.dlg = null; renderDlg(); $('wbox').classList.remove('bvmode');
   $('wb').hidden = false; renderWB();
 }
 function closeWB() { $('wb').hidden = true; render(); }
@@ -644,27 +662,65 @@ const ownership = () => openCard('own');
 $('advBtn').onclick = () => advance();
 
 /* ================= accounts and leaderboard ================= */
+function showRecovery(code, then) {
+  modal(`<h2 id="mTitle">Your recovery code</h2><p>There is no email on these accounts, so this code is the only way to reset a forgotten password. Save it somewhere safe now: it is shown once.</p>
+    <p class="code num" id="rcC">${esc(code)}</p><div class="acts"><button class="btn" id="rcCopy">Copy</button><button class="btn go" id="rcOk">I have saved it</button></div>`,
+  () => { $('rcCopy').onclick = async () => { try { await navigator.clipboard.writeText(code); $('rcCopy').textContent = 'Copied'; } catch { /* select manually */ } }; $('rcOk').onclick = () => { closeM(); then?.(); }; });
+}
+function formModal(title, intro, fields, submit, onDone, extra = '') {
+  modal(`<h2 id="mTitle">${title}</h2>${intro ? `<p>${intro}</p>` : ''}<form class="form" id="fF" novalidate>${fields.map(([id, label, type, ac]) => `<label>${label}<input id="${id}" type="${type || 'text'}" autocomplete="${ac || 'off'}" autocapitalize="none" spellcheck="false"></label>`).join('')}
+    <div class="err" id="fE" role="alert"></div><div class="acts"><button class="btn go" id="fS" type="submit">${submit}</button>${extra}</div></form>`,
+  () => { $(fields[0][0]).focus(); $('fF').onsubmit = async e => { e.preventDefault(); $('fS').disabled = true; $('fE').textContent = ''; try { await onDone(Object.fromEntries(fields.map(([id]) => [id, $(id).value]))); } catch (err) { $('fE').textContent = err.message; $('fS').disabled = false; } }; });
+}
+const post = (op, body) => api('auth?op=' + op, { method: 'POST', body: JSON.stringify(body) });
 function accountModal(tab = 'in') {
   if (!ui.online) return modal(`<h2 id="mTitle">Accounts are not available here</h2><p>This copy of the game runs offline, so progress saves in this browser only. Play on the class site to sign in and join the leaderboard.</p>`);
-  if (ui.user) return modal(`<h2 id="mTitle">${esc(ui.user.display)}</h2><p>Username: <b>${esc(ui.user.username)}</b></p><p class="note">${esc(ui.sync)}</p><div class="acts"><button class="btn" id="aLB">Leaderboard</button><button class="btn" id="aOut">Sign out</button></div>`,
-    () => { $('aLB').onclick = leaderboard; $('aOut').onclick = async () => { try { await api('auth?op=logout', { method: 'POST', body: '{}' }); } catch { /* ignore */ } ui.user = null; renderUser(); closeM(); }; });
+  if (ui.user) return modal(`<h2 id="mTitle">${esc(ui.user.display)}</h2><p>Username: <b>${esc(ui.user.username)}</b>${ui.user.admin ? ' · admin' : ''}</p><p class="note">${esc(ui.sync)}</p>
+    ${ui.user.hasRecovery ? '' : '<p class="note"><b>You have no recovery code yet.</b> Create one so you can reset a forgotten password.</p>'}
+    <div class="acts"><button class="btn" id="aSave">Save to account now</button><button class="btn" id="aLB">Leaderboard</button><button class="btn" id="aPw">Change password</button><button class="btn${ui.user.hasRecovery ? '' : ' go'}" id="aRc">${ui.user.hasRecovery ? 'New recovery code' : 'Create a recovery code'}</button>${ui.user.admin ? '<button class="btn" id="aAd">Admin</button>' : ''}<button class="btn" id="aOut">Sign out</button></div>`,
+    () => {
+      $('aSave').onclick = async () => { synced = -1; await syncNow({ milestone: true }); accountModal(); };
+      $('aLB').onclick = leaderboard;
+      $('aPw').onclick = () => formModal('Change password', '', [['fP', 'Current password', 'password', 'current-password'], ['fN', 'New password (8+ characters)', 'password', 'new-password']], 'Change password', async v => { const r = await post('password', { password: v.fP, newPassword: v.fN }); ui.user = r.user; renderUser(); modal('<h2 id="mTitle">Password changed</h2><p>You are signed out everywhere else.</p>'); });
+      $('aRc').onclick = () => formModal(ui.user.hasRecovery ? 'New recovery code' : 'Create a recovery code', ui.user.hasRecovery ? 'This replaces your old code.' : '', [['fP', 'Current password', 'password', 'current-password']], 'Create code', async v => { const r = await post('recovery', { password: v.fP }); ui.user = r.user; showRecovery(r.recoveryCode); });
+      if ($('aAd')) $('aAd').onclick = adminPanel;
+      $('aOut').onclick = async () => { if (dirty) await syncNow(); try { await post('logout', {}); } catch { /* ignore */ } ui.user = null; synced = -1; renderUser(); closeM(); };
+    });
+  if (tab === 'reset') return formModal('Reset your password', 'Use the recovery code you saved when you created your account. If you have lost it, ask the game admin to reset your password.', [['fU', 'Username', 'text', 'username'], ['fC', 'Recovery code', 'text'], ['fN', 'New password (8+ characters)', 'password', 'new-password']], 'Reset password', async v => {
+    const r = await post('reset', { username: v.fU, code: v.fC, newPassword: v.fN });
+    ui.user = r.user; renderUser(); showRecovery(r.recoveryCode, async () => { await adoptAccountSave(); });
+  }, '<button class="btn" type="button" id="fBack">Back to sign in</button>'), $('fBack').onclick = () => accountModal('in');
   modal(`<h2 id="mTitle">${tab === 'in' ? 'Sign in' : 'Create an account'}</h2><div class="tabs2" role="tablist"><button role="tab" id="aTI" aria-selected="${tab === 'in'}">Sign in</button><button role="tab" id="aTU" aria-selected="${tab === 'up'}">Create account</button></div>
     <form class="form" id="aF" novalidate><label>Username<input id="aU" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
     ${tab === 'up' ? '<label>Name on the leaderboard<input id="aD" maxlength="30" autocomplete="nickname" placeholder="Optional"></label>' : ''}
     <label>Password<input id="aP" type="password" autocomplete="${tab === 'in' ? 'current-password' : 'new-password'}" required></label>
-    <div class="err" id="aE" role="alert"></div><div class="acts"><button class="btn go" id="aS" type="submit">${tab === 'in' ? 'Sign in' : 'Create account'}</button></div>
-    <p class="note">${tab === 'up' ? 'Usernames: 3–20 letters, numbers, dots, dashes or underscores. Passwords: at least 8 characters. There is no email, so keep your password safe: it cannot be reset by email.' : 'Your progress on this browser can be uploaded to your account after you sign in.'}</p></form>`,
+    <div class="err" id="aE" role="alert"></div><div class="acts"><button class="btn go" id="aS" type="submit">${tab === 'in' ? 'Sign in' : 'Create account'}</button>${tab === 'in' ? '<button class="btn" type="button" id="aFg">Forgot password?</button>' : ''}</div>
+    <p class="note">${tab === 'up' ? 'Usernames: 3–20 letters, numbers, dots, dashes or underscores. Passwords: at least 8 characters. You get a recovery code next: it is the way to reset a forgotten password.' : 'Your progress on this browser can be uploaded to your account after you sign in.'}</p></form>`,
   () => {
     $('aTI').onclick = () => accountModal('in'); $('aTU').onclick = () => accountModal('up'); $('aU').focus();
+    if ($('aFg')) $('aFg').onclick = () => accountModal('reset');
     $('aF').onsubmit = async e => {
       e.preventDefault(); $('aS').disabled = true; $('aE').textContent = '';
       try {
         const body = { username: $('aU').value, password: $('aP').value, display: $('aD')?.value };
-        const r = await api('auth?op=' + (tab === 'in' ? 'login' : 'signup'), { method: 'POST', body: JSON.stringify(body) });
-        ui.user = r.user; renderUser(); closeM(); await adoptAccountSave(); scheduleSync();
-        if (!$('title').hidden) titleScreen(save.actions.length > 0);
+        const r = await post(tab === 'in' ? 'login' : 'signup', body);
+        ui.user = r.user; synced = -1; renderUser();
+        const after = async () => { closeM(); await adoptAccountSave(); if (!$('title').hidden) titleScreen(save.actions.length > 0); };
+        if (r.recoveryCode) showRecovery(r.recoveryCode, after); else await after();
       } catch (err) { $('aE').textContent = err.message; $('aS').disabled = false; }
     };
+  });
+}
+async function adminPanel() {
+  modal(`<h2 id="mTitle">Admin</h2><p class="note">Loading players…</p>`);
+  let users = [];
+  try { users = (await post('adminList', {})).users; } catch (e) { return modal(`<h2 id="mTitle">Admin</h2><p>${esc(e.message)}</p>`); }
+  users.sort((a, b) => (b.updated || b.created || 0) - (a.updated || a.created || 0));
+  const when = t => t ? new Date(t).toLocaleDateString() : '—';
+  modal(`<h2 class="ptitle" id="mTitle">Admin · ${users.length} players</h2><div class="scroll" style="max-height:min(52vh,440px);overflow:auto"><table class="src"><thead><tr><th>Username</th><th>Name</th><th>Chapter</th><th>Score</th><th>Joined</th><th>Last save</th><th></th></tr></thead><tbody>${users.map(u => `<tr><td>${esc(u.username)}</td><td>${esc(u.display)}</td><td class="num">${u.chapter ?? '—'}</td><td class="num">${u.total ?? '—'}</td><td>${when(u.created)}</td><td>${when(u.updated)}</td><td><button class="btn" data-rs="${esc(u.username)}">Reset password</button> ${u.username === ui.user.username ? '' : `<button class="btn" data-del="${esc(u.username)}">Delete</button>`}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note">A reset signs the player out everywhere; give them the temporary password privately and ask them to change it. Deleting removes the account, its save and its leaderboard row, and cannot be undone. Opening this panel uses one storage operation, so keep it occasional.</p>`, () => {
+    document.querySelectorAll('[data-rs]').forEach(b => { b.onclick = () => formModal(`Reset ${esc(b.dataset.rs)}’s password`, '', [['fN', 'Temporary password (8+ characters)', 'text']], 'Set password', async v => { await post('adminReset', { username: b.dataset.rs, newPassword: v.fN }); modal(`<h2 id="mTitle">Password reset</h2><p><b>${esc(b.dataset.rs)}</b> can now sign in with the temporary password you set.</p><div class="acts"><button class="btn" id="bk">Back to admin</button></div>`, () => { $('bk').onclick = adminPanel; }); }); });
+    document.querySelectorAll('[data-del]').forEach(b => { b.onclick = () => modal(`<h2 id="mTitle">Delete ${esc(b.dataset.del)}?</h2><p>This permanently removes the account, its saved company and its leaderboard row. It cannot be undone.</p><div class="acts"><button class="btn go" id="dY">Delete permanently</button><button class="btn" id="dN">Cancel</button></div>`, () => { $('dN').onclick = adminPanel; $('dY').onclick = async () => { try { await post('adminDelete', { username: b.dataset.del }); } catch (e) { return modal(`<h2 id="mTitle">Admin</h2><p>${esc(e.message)}</p>`); } adminPanel(); }; }); });
   });
 }
 async function leaderboard() {
@@ -758,41 +814,81 @@ function resultsLater(n) {
 }
 
 /* ================= The Board Vote ================= */
-const bv = { form: null, answers: {}, done: null, t0: 0, timer: false };
+// The practice final runs as short scenes, each with only the exhibits it needs, so no screen has to scroll.
+const BV_SCENES = [
+  { t: 'Treasury handover · the funding plan', ex: [0], ids: ['assets', 'sources', 'plug', 'facility', 'draw'] },
+  { t: 'Treasury handover · working capital', ex: [1], ids: ['dso', 'dio', 'dpo', 'ccc', 'cccw', 'nwc'] },
+  { t: 'Board briefing · EVA', ex: [1], ids: ['nopat', 'ic', 'charge', 'eva', 'grow'] },
+  { t: 'Board briefing · directors 1 and 2', ex: [], ids: ['d1c', 'd1r', 'd2c', 'd2r'] },
+  { t: 'Board briefing · director 3', ex: [], ids: ['d3c', 'd3r'] },
+  { t: 'Discount rate · comparables', ex: [2, 3], ids: ['peers', 'pwhy', 'dvraw', 'ba1', 'ba2'] },
+  { t: 'Discount rate · cost of capital', ex: [2, 3], ids: ['be', 'rf', 're', 'w'] },
+  { t: 'Free cash flow', ex: [4], ids: ['f0', 'f1', 'f2', 'f3', 'treat'] },
+  { t: 'Terminal value', ex: [4, 5], ids: ['rate', 'tv', 'tvt', 'pvtv'] },
+  { t: 'The vote', ex: [4, 5], ids: ['npv', 'ev', 'eq', 'ps', 'maxps', 'rec', 'dnpv', 'dps', 'sens'] },
+];
+const bv = { form: null, answers: {}, done: null, t0: 0, timer: false, scene: 0 };
 function openBoard() {
   if (!E.boardOpen(S)) return talk('priya', 'normal', 'The Board Vote opens after Chapter 10, or once every skill on the learning map has its guided stage.');
   const form = nextForm(S.bv.attempts.length);
-  const draft = save.bvDraft?.form === form ? save.bvDraft.answers : {};
-  Object.assign(bv, { form, answers: draft, done: null, t0: Date.now() });
+  const draft = save.bvDraft?.form === form ? save.bvDraft : null;
+  Object.assign(bv, { form, answers: draft?.answers || {}, scene: draft?.scene || 0, done: null, t0: Date.now() });
   ui.dlg = null; renderDlg(); $('wb').hidden = false; renderBoard();
 }
-function bvItems() { return boardItems(FORMS[bv.form]); }
+const bvItems = () => boardItems(FORMS[bv.form]);
+const bvScenes = items => BV_SCENES.map(sc => ({ ...sc, items: sc.ids.map(id => items.find(it => it.id === id)).filter(Boolean) })).filter(sc => sc.items.length);
+const bvAnswered = (it, v = bv.answers[it.id]) => it.pts === 0 || (it.kind === 'num' ? Number.isFinite(v) : Array.isArray(v) ? v.length > 0 && v.every(x => x !== '') : v != null);
+function bvControl(it) {
+  const id = 'b-' + it.id, v = bv.answers[it.id];
+  if (it.kind === 'num') return `<span class="bvn"><input id="${id}" inputmode="decimal" autocomplete="off" value="${Number.isFinite(v) ? v : ''}" aria-label="${esc(it.label)}"><small>${esc({ '%': '%', days: 'days', '$000': '$000', ps: '$ a share', beta: 'beta' }[it.unit] || '')}</small></span>`;
+  if (it.kind === 'choice') return `<select id="${id}" aria-label="${esc(it.label)}"><option value="">Choose…</option>${it.options.map((o, i) => `<option value="${i}"${v === i ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+  if (it.kind === 'picks') return `<span class="bvp">${it.options.map(([k, l]) => `<label><input type="checkbox" name="${id}" value="${k}"${Array.isArray(v) && v.includes(k) ? ' checked' : ''}> ${esc(l)}</label>`).join('')}</span>`;
+  if (it.kind === 'classify') return `<span class="bvc">${it.items.map(([l], i) => `<label>${esc(l)}<select id="${id}-${i}"><option value="">—</option>${it.options.map(o => `<option${Array.isArray(v) && v[i] === o ? ' selected' : ''}>${o}</option>`).join('')}</select></label>`).join('')}</span>`;
+  return '';
+}
+function bvRead(it) {
+  const id = 'b-' + it.id;
+  if (it.kind === 'num') { const t = $(id)?.value ?? ''; if (t.trim() === '') { delete bv.answers[it.id]; return; } bv.answers[it.id] = parseNum(t, it.unit, it.answer); return; }
+  if (it.kind === 'choice') { const t = $(id)?.value; if (t === '' || t == null) delete bv.answers[it.id]; else bv.answers[it.id] = +t; return; }
+  if (it.kind === 'picks') { bv.answers[it.id] = [...document.querySelectorAll(`input[name="${id}"]:checked`)].map(x => x.value); return; }
+  if (it.kind === 'classify') bv.answers[it.id] = it.items.map((_, i) => $(`${id}-${i}`)?.value || '');
+}
 function renderBoard() {
-  const F = FORMS[bv.form], items = bvItems(), tables = boardExhibits(F);
+  const F = FORMS[bv.form], items = bvItems(), tables = boardExhibits(F), scenes = bvScenes(items);
   const attempt = S.bv.attempts.length + 1, early = E.beat(S) !== 'done10';
-  $('wbox').innerHTML = `<header class="wh"><img src="${face('jordan')}" alt=""><div><h2 id="wbT">The Board Vote · ${esc(F.title)}<span class="badge independent">Practice final · attempt ${attempt}</span></h2><div class="note">Friday, 9:00 a.m. The board meets at noon: a funding plan and a recommendation by the vote. In this scenario Relay Crate has one outside investor, whose representative, Jordan, chairs the board. Open book, untimed. Feedback after you submit.${early ? ' You have not finished Chapter 10 yet, so expect gaps.' : ''}</div></div><div class="sp"><button class="btn" id="bvT" aria-pressed="${bv.timer}">${bv.timer ? 'Hide timer' : 'Practice timer'}</button><span id="bvClock" class="note" aria-live="off"></span><button class="btn" id="wX">Save and close</button></div></header>
-    <div class="wbody"><section class="wx" aria-label="Exhibits">${tables.map(t => `<table class="xt"><caption>${esc(t.title)}</caption><thead><tr>${t.cols.map(c => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(([label, , ...vals]) => `<tr><td>${esc(label)}</td>${vals.map(x => `<td class="num">${typeof x === 'number' ? x.toLocaleString('en-US') : esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('')}<textarea class="scratch" id="wPad" hidden aria-label="Scratchpad">${esc(save.notes || '')}</textarea></section><section class="wq" id="wq" aria-label="Board questions"></section></div>
+  if (bv.done) { bv.scene = 0; }
+  const sc = scenes[Math.min(bv.scene, scenes.length - 1)];
+  const exhibits = bv.done ? tables : sc.ex.map(i => tables[i]).filter(Boolean);
+  $('wbox').classList.add('bvmode');
+  $('wbox').innerHTML = `<header class="wh"><img src="${face('jordan')}" alt=""><div><h2 id="wbT">The Board Vote · ${esc(F.title)}<span class="badge independent">Practice final · attempt ${attempt}</span></h2><div class="note">The board meets at noon. Open book, untimed; feedback after you submit.${early ? ' You have not finished Chapter 10 yet, so expect gaps.' : ''}</div></div><div class="sp"><button class="btn" id="bvT" aria-pressed="${bv.timer}">${bv.timer ? 'Hide timer' : 'Timer'}</button><span id="bvClock" class="note" aria-live="off"></span><button class="btn" id="wX">${bv.done ? 'Close' : 'Save and close'}</button></div></header>
+    <div class="wbody"><section class="wx" aria-label="Exhibits">${exhibits.length ? exhibits.map(t => `<table class="xt"><caption>${esc(t.title)}</caption><thead><tr>${t.cols.map(c => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(([label, , ...vals]) => `<tr><td>${esc(label)}</td>${vals.map(x => `<td class="num">${typeof x === 'number' ? x.toLocaleString('en-US') : esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('') : `<div class="bvbrief"><p><b>Jordan:</b> Before the numbers, three directors have questions about financing. Answer each one: a conclusion, and the reasoning you would give the board.</p><p class="note">Use the Formula Book cards on capital structure and the cost of capital if you need them.</p></div>`}<textarea class="scratch" id="wPad" hidden aria-label="Scratchpad">${esc(save.notes || '')}</textarea></section><section class="wq bvq" id="wq" aria-label="Board questions"></section></div>
     <footer class="wf">${tools()}</footer>`;
-  $('wX').onclick = () => { saveBvDraft(); closeWB(); };
+  $('wX').onclick = () => { if (!bv.done) saveBvDraft(); closeWB(); };
   $('bvT').onclick = () => { bv.timer = !bv.timer; renderBoard(); };
   bindTools({ formulas: ['plug', 'days', 'eva', 'mm', 'beta', 'fcf', 'tv', 'bridge', 'syn'] });
-  if (bv.timer) { const tick = () => { const el = $('bvClock'); if (!el || !bv.timer) return; const m = Math.floor((Date.now() - bv.t0) / 60000); el.textContent = `${m} min (suggested 120)`; setTimeout(tick, 15000); }; tick(); }
+  if (bv.timer) { const tick = () => { const el = $('bvClock'); if (!el || !bv.timer) return; el.textContent = `${Math.floor((Date.now() - bv.t0) / 60000)} min · suggested 120`; setTimeout(tick, 15000); }; tick(); }
   if (bv.done) return renderBoardResults(items);
-  const part = p => items.filter(it => it.part === p).map(it => `<div class="step" id="st-${it.id}"><h3>${esc(it.label)} <span class="note">(${it.pts} pts)</span></h3>${it.note ? `<p class="note">${esc(it.note)}</p>` : ''}${inputFor(it, 'b-' + it.id, bv.answers[it.id] ?? '')}</div>`).join('');
-  $('wq').innerHTML = `<div class="step"><h3>Part 1 · Cash, financing and reasoning (40)</h3><p class="note">Scenes 1 and 2: treasury handover and the board briefing.</p></div>${part(1)}<div class="step"><h3>Part 2 · ${F.kind === 'project' ? 'Investment decision' : 'The buyout'} (60)</h3><p class="note">Scenes 3 and 4: value the case, then vote. If you are unsure of your WACC, you can carry the supplied 10% instead: both earn credit when used consistently.</p></div>${part(2)}
-    <div class="acts"><button class="btn go" id="bvSub">Submit the vote</button><span class="err" id="wErr"></span></div>`;
-  items.forEach(it => { if (it.kind === 'classify' && Array.isArray(bv.answers[it.id])) bv.answers[it.id].forEach((v, i) => { const el = $(`b-${it.id}-${i}`); if (el) el.value = v; }); });
-  $('wq').oninput = $('wq').onchange = () => { readBv(items); saveBvDraft(); };
-  $('bvSub').onclick = () => {
-    readBv(items);
-    const missing = items.filter(it => it.pts > 0 && (bv.answers[it.id] == null || (typeof bv.answers[it.id] === 'number' && !Number.isFinite(bv.answers[it.id])) || (Array.isArray(bv.answers[it.id]) && (!bv.answers[it.id].length || bv.answers[it.id].some(x => x === '')))));
-    if (missing.length && !$('bvSub').dataset.sure) { $('wErr').textContent = `${missing.length} answers are blank. Press Submit again to hand in anyway.`; $('bvSub').dataset.sure = '1'; return; }
+  const k = scenes.indexOf(sc), last = k === scenes.length - 1, part = sc.items[0].part;
+  const chips = scenes.map((x, i) => { const full = x.items.every(it => bvAnswered(it)); return `<button class="bvs${i === k ? ' on' : ''}${full ? ' ok' : ''}" data-sc="${i}" aria-label="Scene ${i + 1}: ${esc(x.t)}${full ? ', answered' : ''}"${i === k ? ' aria-current="step"' : ''}>${i + 1}</button>`; }).join('');
+  $('wq').innerHTML = `<nav class="bvnav" aria-label="Scenes">${chips}</nav><h3 class="bvt">Part ${part} · ${esc(sc.t)} <span class="note">(${sc.items.reduce((a, it) => a + it.pts, 0)} pts)</span></h3>
+    ${sc.ids.includes('tv') ? '<p class="note bvh">Unsure of your WACC? Choose the 10% fallback below: both earn credit when used consistently.</p>' : ''}
+    <div class="bvl">${sc.items.map(it => `<div class="bvi${it.kind === 'num' ? ' n' : ''}"><span class="bvlab">${esc(it.label)}${it.pts ? ` <small>${it.pts}</small>` : ''}</span>${bvControl(it)}</div>`).join('')}</div>
+    <div class="acts bva"><button class="btn" id="bvB"${k === 0 ? ' disabled' : ''}>Back</button>${last ? '<button class="btn go" id="bvSub">Submit the vote</button>' : '<button class="btn go" id="bvN">Next</button>'}<span class="err" id="wErr"></span></div>`;
+  const keep = () => { sc.items.forEach(bvRead); saveBvDraft(); };
+  $('wq').oninput = $('wq').onchange = keep;
+  const go = i => { keep(); bv.scene = i; renderBoard(); };
+  document.querySelectorAll('[data-sc]').forEach(b => { b.onclick = () => go(+b.dataset.sc); });
+  $('bvB').onclick = () => go(k - 1);
+  if ($('bvN')) $('bvN').onclick = () => go(k + 1);
+  if ($('bvSub')) $('bvSub').onclick = () => {
+    keep();
+    const missing = items.filter(it => !bvAnswered(it));
+    if (missing.length && !$('bvSub').dataset.sure) { const sceneNo = new Set(missing.map(it => scenes.findIndex(x => x.items.includes(it)) + 1)); $('wErr').textContent = `${missing.length} answers are blank (scenes ${[...sceneNo].join(', ')}). Press Submit again to hand in anyway.`; $('bvSub').dataset.sure = '1'; return; }
     const r = dispatch('bvSubmit', { form: bv.form, answers: bv.answers }); if (!r || r.err) return;
-    save.bvDraft = null; persist(); bv.done = r.info.grade; renderBoard();
+    save.bvDraft = null; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ignore */ } bv.done = r.info.grade; renderBoard();
   };
 }
-function readBv(items) { for (const it of items) { const v = readInput(it, 'b-' + it.id); if (it.kind === 'num' && $('b-' + it.id)?.value.trim() === '') delete bv.answers[it.id]; else if (v != null) bv.answers[it.id] = v; } }
-function saveBvDraft() { save.bvDraft = { form: bv.form, answers: bv.answers }; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ignore */ } }
+function saveBvDraft() { save.bvDraft = { form: bv.form, answers: bv.answers, scene: bv.scene }; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ignore */ } }
 function renderBoardResults(items) {
   const g = bv.done, F = FORMS[bv.form], nf = nextForm(S.bv.attempts.length);
   const show = (it, got) => got == null || got === '' ? '—' : it.kind === 'num' ? (Number.isFinite(got) ? fmtNum(got, it.unit) : '—') : it.kind === 'choice' ? (it.options[got] ?? '—') : it.kind === 'picks' ? got.map(k => it.options.find(o => o[0] === k)?.[1] || k).join(', ') : it.kind === 'classify' ? it.items.map(([l], i) => `${l}: ${got[i] || '—'}`).join('; ') : String(got);

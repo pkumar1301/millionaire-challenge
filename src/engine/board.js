@@ -3,7 +3,7 @@
 // follow-through credit applies the player's own earlier values; a 10% fallback rate can be chosen.
 import { daysOf, cashConversionCycle, fundingPlug, assetBeta, leveredBeta, marketDV, capm, wacc, fcf, npv, annuityPV } from './finance.js';
 
-const pct = x => x * 100;
+const pct = x => +(x * 100).toFixed(6);
 export const FORM_ORDER = ['A', 'B', 'C'];
 export const nextForm = n => FORM_ORDER[n % FORM_ORDER.length];
 

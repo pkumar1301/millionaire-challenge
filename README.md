@@ -13,7 +13,7 @@ A solo browser game for MIT Sloan 15.414 Financial Management. You are the co-fo
 | Chapter 1 · Open for Business | Playable, with the guided cash-cycle and sources-and-uses worksheet |
 | Chapter 2 · The Order That Is Too Big | Playable: two guided worksheets, the independent Northfield credit project (three variants), the order decision with cash-floor stress test |
 | Chapters 3–10 | Playable. Each chapter: worksheets and projects on the learning ladder, one decision with previews of every option and a published 50/30/20 rubric, a quarter of trading, and a concept check |
-| The Board Vote practice final | Playable: Forms A, B and C, 100 points (40/60), follow-through credit, 10% fallback rate, feedback only after submission, retests rotate forms |
+| The Board Vote practice final | Playable in ten one-screen scenes: Forms A, B and C, 100 points (40/60), follow-through credit, 10% fallback rate, feedback only after submission, retests rotate forms |
 | Accounts, cloud saves, leaderboard | Live on Vercel; scores are verified on the server by replaying each save |
 
 ### Chapters 3–10 at a glance
@@ -66,9 +66,15 @@ The browser sends the player's action log, never a score. The server replays the
 
 ## Accounts
 
-Username and password only; there is no email, so passwords cannot be reset by email. Passwords are hashed with scrypt and a per-user salt. Sessions are an HMAC-signed, HttpOnly, Secure, SameSite=Lax cookie valid for 30 days. Eight failed logins lock an account for ten minutes. State-changing requests must carry the `x-mc: 1` header. Data lives in a private Vercel Blob store: `users/`, `saves/` and `scores/`, one JSON file per player.
+Username and password; there is no email. At sign-up each player gets a one-time **recovery code** (shown once) that resets a forgotten password; signed-in players can change their password or issue a new code from the account menu. Usernames listed in the `ADMIN_USERS` environment variable (comma-separated; currently `pkumar1301`) see an Admin panel that lists players, sets a temporary password, or deletes an account with its save and leaderboard row.
 
-Required environment variables on Vercel: `SESSION_SECRET` (32+ random characters) and `BLOB_READ_WRITE_TOKEN` (added automatically when the Blob store is connected).
+Passwords and recovery codes are hashed with scrypt and a per-user salt. Sessions are an HMAC-signed, HttpOnly, Secure, SameSite=Lax cookie valid for 30 days; a password change or reset signs the player out everywhere else. Eight failed logins or recovery attempts lock an account for ten minutes. State-changing requests must carry the `x-mc: 1` header.
+
+### Storage budget
+
+Data lives in a private Vercel Blob store: `users/` and `saves/` (one JSON file per player) and a single `board.json` leaderboard. The Hobby tier allows about **2,000 writes a month** for everyone, so writes are rationed: every action saves on the player's device at once, and the account copy updates at milestones (a finished chapter, a started chapter, a Board Vote), at most every five minutes otherwise, and when the tab is hidden. The leaderboard file is rewritten only when a player's standing moves, and reading it never lists the store. Browsing the store in the Vercel dashboard also spends operations, so avoid it.
+
+Required environment variables on Vercel: `SESSION_SECRET` (32+ random characters), `BLOB_READ_WRITE_TOKEN` (added automatically when the Blob store is connected) and `ADMIN_USERS`.
 
 ## Content rules
 
