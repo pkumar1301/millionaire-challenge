@@ -116,7 +116,7 @@ export function createApi({ store, secret, now = () => Date.now() }) {
     const saved = { runId: String(b.runId ?? '').slice(0, 40), actions: b.actions, updated: now() };
     await store.put(saveKey(user.u), JSON.stringify(saved), { overwrite: true });
     const entry = { u: user.u, display: user.display, total: sc.total, learning: sc.learning, outcomes: sc.outcomes,
-      chapter: sc.chapter, chaptersDone: sc.chaptersDone, readiness: sc.readiness.done, readinessTotal: sc.readiness.total, updated: now() };
+      chapter: sc.chapter, chaptersDone: sc.chaptersDone, readiness: sc.readiness.done, readinessTotal: sc.readiness.total, wealth: sc.wealth, final: sc.final, updated: now() };
     await store.put(scoreKey(user.u), JSON.stringify(entry), { overwrite: true });
     boardCache = null;
     return json(200, { ok: true, score: entry });
@@ -132,7 +132,7 @@ export function createApi({ store, secret, now = () => Date.now() }) {
       boardCache = { at: now(), rows };
     }
     const rows = boardCache.rows.map((r, i) => ({ rank: i + 1, display: r.display, username: r.u, total: r.total, learning: r.learning,
-      chapter: r.chapter, chaptersDone: r.chaptersDone, readiness: r.readiness, readinessTotal: r.readinessTotal, updated: r.updated }));
+      chapter: r.chapter, chaptersDone: r.chaptersDone, readiness: r.readiness, readinessTotal: r.readinessTotal, wealth: r.wealth ?? null, final: r.final ?? null, updated: r.updated }));
     const me = user ? rows.find(r => r.username === user.u) ?? null : null;
     return json(200, { rows: rows.slice(0, 100), me, players: rows.length });
   }

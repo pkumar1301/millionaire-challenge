@@ -12,15 +12,31 @@ A solo browser game for MIT Sloan 15.414 Financial Management. You are the co-fo
 |---|---|
 | Chapter 1 · Open for Business | Playable, with the guided cash-cycle and sources-and-uses worksheet |
 | Chapter 2 · The Order That Is Too Big | Playable: two guided worksheets, the independent Northfield credit project (three variants), the order decision with cash-floor stress test |
+| Chapters 3–10 | Playable. Each chapter: worksheets and projects on the learning ladder, one decision with previews of every option and a published 50/30/20 rubric, a quarter of trading, and a concept check |
+| The Board Vote practice final | Playable: Forms A, B and C, 100 points (40/60), follow-through credit, 10% fallback rate, feedback only after submission, retests rotate forms |
 | Accounts, cloud saves, leaderboard | Live on Vercel; scores are verified on the server by replaying each save |
-| Chapters 3–10, practice final | Specified in the docs, not built yet |
+
+### Chapters 3–10 at a glance
+
+| Chapter | Learning (guided · independent · transfer) | Decision |
+|---|---|---|
+| 3 The First Backer | MM, tax shields, distress, dilution · weekly cash trough and funding plug | Bank line, equity at $480,000 pre-money, or a smaller plan |
+| 4 The Workshop Is Full | NPV vs IRR, sunk costs, FCF | Outsource, second shift, both, or automate |
+| 5 Rent by the Trip | Asset beta and WACC · pilot DCF · own-vs-rent fleet project | Keep selling, regional pilot, or full rental launch |
+| 6 The Bad Quarter | Service-contract cash cycle · funding memo · pricing rescue remedies | Ride it out, line draw, supplier extension, mix, asset sale, bridge equity |
+| 7 The Board Wants Its Money | EVA · debt-funded buyback claims | Retain, dividend, buyback above fair value, or a factory extension |
+| 8 Buy the Missing Piece | APV loan shields · comparables and WACC · standalone value with synergies | Accept, counter, partnership, or walk away |
+| 9 The Growth Trap | Service hub with its own risk · national contract FCF · complementary projects · ROIC vs WACC | Full rollout, regional pilot, or stay regional |
+| 10 The Millionaire Decision | Relay Crate equity per share · buyer’s maximum price · final growth-vs-value case | Sell at 6× trailing EBITDA or keep running |
+
+From Chapter 3 the live company trades a quarter at a time; `src/engine/chapters.js` holds the company model, previews and scores. The minimum cash is $20,000.
 
 ## Run it
 
 ```bash
 npm install
 npm run dev        # game at http://localhost:5173 (accounts need `vercel dev` or the deployed site)
-npm test           # finance fixtures, Board Vote keys, Chapters 1–2, learning content, accounts API
+npm test           # finance fixtures, Board Vote keys, every chapter, learning content, accounts API
 npm run typecheck
 npm run build      # static site to dist/
 ```
@@ -30,8 +46,12 @@ npm run build      # static site to dist/
 ```
 index.html                 The game page (styles and markup)
 src/game/main.js           Browser UI: scene, advisors, dashboard, workbook, accounts, leaderboard
-src/engine/                Shared pure engine (plain ES modules): finance formulas, ledger and
-                           chapter reducer, learning content and grading, scoring
+src/engine/                Shared pure engine (plain ES modules):
+  finance.js               course formulas
+  engine.js                ledger, reducer, story beats, scoring
+  content.js, later.js     worksheets and projects (Chapters 1–2, 3–10) and grading
+  chapters.js              Chapters 3–10 company model, decisions, previews, concept checks
+  board.js                 the Board Vote forms, keys and grading
 src/server/core.js         Accounts, cloud saves and leaderboard over an injected store
 src/server/vercel.js       Production wiring: private Vercel Blob + SESSION_SECRET
 api/                       Vercel Functions: auth, progress, leaderboard
@@ -42,7 +62,7 @@ tests/                     Vitest suites
 
 ## How scoring stays honest
 
-The browser sends the player's action log, never a score. The server replays the log through the same engine the game uses. A log that does not replay is rejected; one that does is scored as *CFO score = chapter outcome scores + learning points*, and that score goes on the leaderboard.
+The browser sends the player's action log, never a score. The server replays the log through the same engine the game uses. A log that does not replay is rejected; one that does is scored as *CFO score = chapter outcome scores + learning points + best Board Vote score*. Founder wealth at the end of Chapter 10 is shown alongside, and that score goes on the leaderboard.
 
 ## Accounts
 

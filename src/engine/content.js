@@ -3,6 +3,7 @@
 // so the browser, the tests and the server grade identically. Money here is in $000
 // unless a table says otherwise. All companies and numbers are fictional.
 import { daysOf, cashConversionCycle, fundingNeed, fundingPlug, sustainableGrowth } from './finance.js';
+import { LATER, FORMULAS_LATER } from './later.js';
 
 export const CLUSTERS = [
   ['S1', 'Statements, ratios, cash cycle, sources and uses', ['Ch 1', 'Ch 2', 'Ch 6']],
@@ -141,7 +142,7 @@ const I1 = {
       { id: 'dso', kind: 'num', unit: 'days', label: 'Collection period (days)', answer: dso, pts: 15, formula: '365 × receivables ÷ sales', sub: `365 × ${d.y1.ar} ÷ ${s}` },
       { id: 'dio', kind: 'num', unit: 'days', label: 'Inventory days', answer: dio, pts: 15, formula: '365 × inventory ÷ COGS', sub: `365 × ${d.y1.inv} ÷ ${c}` },
       { id: 'dpo', kind: 'num', unit: 'days', label: 'Payables period (days)', answer: dpo, pts: 15, formula: '365 × payables ÷ COGS', sub: `365 × ${d.y1.ap} ÷ ${c}` },
-      { id: 'ccc', kind: 'num', unit: 'days', label: 'Cash cycle (days)', answer: cashConversionCycle(dio, dso, dpo), pts: 15, formula: 'Inventory days + collection period − payables period', followThrough: ['dio', 'dso', 'dpo'] },
+      { id: 'ccc', kind: 'num', unit: 'days', label: 'Cash cycle (days)', answer: cashConversionCycle(dio, dso, dpo), pts: 15, formula: 'Inventory days + collection period − payables period', ft: x => cashConversionCycle(x.dio, x.dso, x.dpo) },
       { id: 'uses', kind: 'picks', label: 'Two largest uses of funds', options: NF_LINES.map(([k, l]) => [k, l]), answer: su.uses, pts: 10, explain: su.su.filter(x => x.type === 'use').map(x => `${x.label} ${x.ch > 0 ? '+' : ''}${x.ch}`).join('; ') },
       { id: 'sources', kind: 'picks', label: 'Two largest sources of funds', options: NF_LINES.map(([k, l]) => [k, l]), answer: su.sources, pts: 10, explain: su.su.filter(x => x.type === 'source').map(x => `${x.label} ${x.ch > 0 ? '+' : ''}${x.ch}`).join('; ') },
       { id: 'claim', kind: 'choice', label: 'Your recommendation', options: CLAIMS.map(x => x[1]), answer: CLAIMS.findIndex(x => x[0] === v.claim[0]), accept: v.claim.map(k => CLAIMS.findIndex(x => x[0] === k)), pts: 10 },
@@ -150,10 +151,13 @@ const I1 = {
   },
 };
 
-export const EXERCISES = { [G1.id]: G1, [G2A.id]: G2A, [G2B.id]: G2B, [I1.id]: I1 };
+FORMULAS.push(...FORMULAS_LATER);
+export const EXERCISES = Object.fromEntries([G1, G2A, G2B, I1, ...LATER].map(x => [x.id, x]));
+/** Exercises in the order a chapter presents them. */
+export const exercisesFor = n => Object.values(EXERCISES).filter(x => x.chapter === n);
 
 /* ---------------- grading ---------------- */
-const UNIT_TOL = { days: 0.5, '%': 0.15, '$000': 0.05, x: 0.02, $: 1 };
+const UNIT_TOL = { days: 0.5, '%': 0.15, '$000': 0.05, x: 0.02, $: 1, beta: 0.01, ps: 0.02, n: 0.5 };
 export function numOk(got, want, unit) {
   if (typeof got !== 'number' || !Number.isFinite(got)) return false;
   return Math.abs(got - want) <= Math.max(Math.abs(want) * 0.01, UNIT_TOL[unit] ?? 0.05);
@@ -161,7 +165,7 @@ export function numOk(got, want, unit) {
 /** Parses what a player typed: "1,234", "$13", "87.8%", "−8". Percent answers typed as 0.878 are scaled. */
 export function parseNum(text, unit, want) {
   if (typeof text === 'number') return text;
-  const t = String(text ?? '').replace(/[−–]/g, '-').replace(/[,$%\s]|days?/gi, '');
+  const t = String(text ?? '').replace(/[−–]/g, '-').replace(/[,$%\s×]|days?|x$/gi, '');
   if (t === '' || !/^-?\d*\.?\d+(e-?\d+)?$/i.test(t)) return NaN;
   let v = Number(t);
   if (unit === '%' && Math.abs(v) <= 1.5 && Math.abs(want ?? 0) > 1.5) v *= 100;
@@ -177,16 +181,17 @@ export function itemOk(item, got) {
 export const variantOf = (ex, vid) => ex.variants.find(v => v.id === vid) ?? ex.variants[0];
 export const itemsOf = (ex, vid) => { const v = variantOf(ex, vid); return ex.stage === 'guided' ? ex.steps(v.d) : ex.items(v.d, v); };
 
-/** Independent grading with follow-through: a derived item is correct if it applies the player's own earlier values. */
+/** Independent and transfer grading with follow-through: a derived item is correct if it correctly applies the player's own earlier values. */
 export function gradeIndependent(ex, vid, answers) {
   const items = itemsOf(ex, vid);
+  const own = {}; for (const it of items) { const v = answers?.[it.id]; if (it.kind === 'num' && typeof v === 'number' && Number.isFinite(v)) own[it.id] = v; }
   let score = 0, max = 0;
   const rows = items.map(it => {
     const got = answers?.[it.id];
     let ok = itemOk(it, got), via = '';
-    if (!ok && it.id === 'ccc' && it.kind === 'num' && typeof got === 'number') {
-      const own = cashConversionCycle(answers.dio, answers.dso, answers.dpo);
-      if ([answers.dio, answers.dso, answers.dpo].every(x => typeof x === 'number' && Number.isFinite(x)) && numOk(got, own, 'days')) { ok = true; via = 'follow-through'; }
+    if (!ok && it.ft && it.kind === 'num' && typeof got === 'number' && Number.isFinite(got)) {
+      let want = null; try { want = it.ft(own); } catch { want = null; }
+      if (typeof want === 'number' && Number.isFinite(want) && numOk(got, want, it.unit)) { ok = true; via = 'follow-through'; }
     }
     let pts = 0;
     if (it.kind === 'picks' && Array.isArray(got)) pts = (it.pts / it.answer.length) * it.answer.filter(k => got.includes(k)).length;

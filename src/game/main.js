@@ -1,6 +1,8 @@
 // Millionaire Challenge · browser UI. All finance lives in ../engine; this file only renders and dispatches.
 import * as E from '../engine/engine.js';
-import { EXERCISES, FORMULAS, CLUSTERS, STAGES, itemsOf, itemOk, parseNum, variantOf } from '../engine/content.js';
+import { EXERCISES, FORMULAS, CLUSTERS, STAGES, itemsOf, itemOk, parseNum, variantOf, exercisesFor } from '../engine/content.js';
+import * as K from '../engine/chapters.js';
+import { FORMS, boardExhibits, boardItems, nextForm } from '../engine/board.js';
 
 /* ================= helpers ================= */
 const { C, CH1, CH2 } = E;
@@ -8,7 +10,8 @@ const fm = c => { const v = Math.round(c / 100); return (v < 0 ? '−$' : '$') +
 const fms = c => (c > 0 ? '+' : c < 0 ? '−' : '') + '$' + Math.abs(Math.round(c / 100)).toLocaleString('en-US');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 const $ = id => document.getElementById(id);
-const fmtNum = (v, unit) => unit === '%' ? `${(+v).toFixed(1)}%` : unit === 'days' ? `${(+v).toFixed(1)} days` : unit === '$000' ? `${(+v).toLocaleString('en-US', { maximumFractionDigits: 2 })}` : String(v);
+const fmtNum = (v, unit) => unit === '%' ? `${(+v).toFixed(2)}%` : unit === 'days' ? `${(+v).toFixed(1)} days` : unit === '$000' ? `${(+v).toLocaleString('en-US', { maximumFractionDigits: 2 })}` : unit === '$' ? `$${(+v).toLocaleString('en-US', { maximumFractionDigits: 2 })}` : unit === 'ps' ? `$${(+v).toFixed(2)}` : unit === 'beta' ? (+v).toFixed(4) : unit === 'x' ? `${(+v).toFixed(2)}×` : unit === 'n' ? (+v).toLocaleString('en-US', { maximumFractionDigits: 2 }) : String(v);
+const d$ = x => (x < 0 ? '−$' : '$') + Math.abs(Math.round(x)).toLocaleString('en-US');
 
 /* ================= scene manifest ================= */
 const SCENE = { anchors: { office: [.257, .437], stockroom: [.493, .324], production: [.541, .628], dispatch: [.791, .383] } };
@@ -25,10 +28,11 @@ const PEOPLE = {
   elena: { name: 'Elena Morales', short: 'Elena', role: 'Sales lead' },
   maya: { name: 'Maya Ortiz', short: 'Maya', role: 'Supply chain lead' },
   mateo: { name: 'Mateo Reyes', short: 'Mateo', role: 'Operations lead' },
-  sam: { name: 'Sam Greene', short: 'Sam', role: 'Banker', lock: 'Joins in Chapter 3' },
-  jordan: { name: 'Jordan Brooks', short: 'Jordan', role: 'Shareholder representative', lock: 'Joins if you raise equity' },
+  sam: { name: 'Sam Greene', short: 'Sam', role: 'Banker' },
+  jordan: { name: 'Jordan Brooks', short: 'Jordan', role: 'Board member' },
 };
 const face = (k, m = 'normal') => `img/adv/${k}-${m}.webp`;
+const lockOf = k => k === 'sam' && S.chapter < 3 ? 'Joins in Chapter 3' : k === 'jordan' && S.chapter < 7 && !S.holders.some(h => h.name === 'Northside Ventures') ? 'Joins when an investor or the board arrives' : null;
 const MOODS = { normal: 'Normal', happy: 'Happy', concerned: 'Concerned', angry: 'Angry', panicked: 'Panicked', crying: 'Upset' };
 
 /* ================= save, account, sync ================= */
@@ -95,6 +99,7 @@ function useRemote(remote) { save.actions = remote.actions; save.runId = remote.
 
 /* ================= story: who speaks, how they feel ================= */
 function guide(s) {
+  if (s.chapter >= 3) return guideLater(s);
   const cash = fm(s.bal.cash), b = E.beat(s);
   const G = {
     keys: { who: 'priya', mood: 'normal', loc: 'office', short: 'Ready to open the books?', text: 'The workshop is ours. You and Dana each pledged $25,000 for 50,000 shares apiece. The bank papers are on my desk.', act: ['Go to the office', () => clickLoc('office')] },
@@ -160,8 +165,9 @@ function renderDlg() {
 function openGuide(who) {
   const g = guide(S), b = E.beat(S);
   if (b === 'where') return askWhere(); if (b === 'late') return askLate(); if (b === 'c2check') return askWhy();
+  if (/^c\d+:check$/.test(b)) return askCheck(S.chapter);
   if (who && who !== g.who) {
-    const idle = { priya: 'The ledger is up to date. I will flag anything that needs you.', maya: 'Supplier terms are steady. Nothing to order right now.', mateo: 'The bench is under control. I will shout when production needs a decision.', elena: 'I am chasing new leads. I will bring you anything worth a look.' };
+    const idle = { priya: 'The ledger is up to date. I will flag anything that needs you.', maya: 'Supplier terms are steady. Nothing to order right now.', mateo: 'The bench is under control. I will shout when production needs a decision.', elena: 'I am chasing new leads. I will bring you anything worth a look.', sam: S.co?.loans.length ? `You owe us ${d$(K.debtOf(S.co))}. Nothing is due today.` : 'No loans with us yet. My door is open.', jordan: 'The board watches cash flow, not headlines. Call me when there is a decision.' };
     return talk(who, 'normal', idle[who], `<div class="acts"><button class="btn" id="dA">Who needs me?</button></div>`, { bind: () => { $('dA').onclick = () => openGuide(); } });
   }
   talk(g.who, g.mood, g.text, `${g.link ? `<div class="links"><button data-card="${g.link[0]}">${esc(g.link[1])}</button></div>` : ''}${g.act ? `<div class="acts"><button class="btn go" id="dA">${esc(g.act[0])}</button>${E.beat(S) === 'c2run' ? '<button class="btn" id="dF">Fast-forward to the end of the order</button>' : ''}</div>` : ''}`,
@@ -321,15 +327,16 @@ function renderWB() {
   const guidedish = ex.stage === 'guided';
   const items = itemsOf(ex, wb.variant);
   const hl = guidedish ? (items[wb.i]?.cells || []) : wb.mode === 'guided' ? items.flatMap(x => x.cells || []) : [];
-  $('wbox').innerHTML = `<header class="wh"><img src="${face(ex.who)}" alt=""><div><h2 id="wbT">${esc(ex.title)}<span class="badge ${ex.stage === 'guided' || wb.mode === 'guided' ? 'guided' : 'independent'}">${ex.stage === 'guided' ? 'Guided' : wb.mode === 'guided' ? 'Guided retry' : 'Independent project'}</span></h2><div class="note">${esc(p.short)} · ${esc(ex.intro)}</div></div><div class="sp"><button class="btn" id="wX">Close</button></div></header>
+  $('wbox').innerHTML = `<header class="wh"><img src="${face(ex.who)}" alt=""><div><h2 id="wbT">${esc(ex.title)}<span class="badge ${ex.stage === 'guided' || wb.mode === 'guided' ? 'guided' : 'independent'}">${ex.stage === 'guided' ? 'Guided' : wb.mode === 'guided' ? 'Guided retry' : ex.stage === 'transfer' ? 'Transfer project' : 'Independent project'}</span></h2><div class="note">${esc(p.short)} · ${esc(ex.intro)}</div></div><div class="sp"><button class="btn" id="wX">Close</button></div></header>
     <div class="wbody"><section class="wx" aria-label="Exhibits">${exhibitHTML(ex, v, hl)}<textarea class="scratch" id="wPad" hidden aria-label="Scratchpad">${esc(save.notes || '')}</textarea></section><section class="wq" id="wq" aria-label="${guidedish ? 'Steps' : 'Deliverables'}"></section></div>
     <footer class="wf">${tools(ex)}</footer>`;
   $('wX').onclick = closeWB; bindTools(ex);
   if (guidedish) renderGuided(items); else if (wb.done) renderResults(items); else renderIndependent(items);
 }
 /* guided steps: worked step, then the player does each next step; hint after one miss, worked solution and a fresh question after two */
+const UNIT_LABEL = { '%': 'Answer (%)', days: 'Answer (days)', '$000': 'Answer ($000)', $: 'Answer ($)', ps: 'Answer ($ a share)', beta: 'Answer (beta)', x: 'Answer (×)', n: 'Answer' };
 function inputFor(it, id, value = '') {
-  if (it.kind === 'num') return `<div class="row"><label for="${id}">${esc(it.unit === '%' ? 'Answer (%)' : it.unit === 'days' ? 'Answer (days)' : 'Answer ($000)')}</label><input type="text" id="${id}" inputmode="decimal" autocomplete="off" value="${esc(value)}"></div>`;
+  if (it.kind === 'num') return `<div class="row"><label for="${id}">${esc(UNIT_LABEL[it.unit] || 'Answer')}</label><input type="text" id="${id}" inputmode="decimal" autocomplete="off" value="${esc(value)}"></div>`;
   if (it.kind === 'choice') return `<div role="radiogroup" aria-label="${esc(it.label)}">${it.options.map((o, i) => `<label class="chk"><input type="radio" name="${id}" value="${i}"${String(value) === String(i) ? ' checked' : ''}>${esc(o)}</label>`).join('')}</div>`;
   if (it.kind === 'classify') return it.items.map(([lab], i) => `<div class="row"><label for="${id}-${i}" style="min-width:12em">${esc(lab)}</label><select id="${id}-${i}"><option value="">Choose…</option>${it.options.map(o => `<option>${esc(o)}</option>`).join('')}</select></div>`).join('');
   if (it.kind === 'picks') return `<fieldset style="border:0;padding:0;margin:0"><legend class="note">Choose ${it.answer.length}</legend>${it.options.map(([k, l]) => `<label class="chk"><input type="checkbox" name="${id}" value="${k}"${Array.isArray(value) && value.includes(k) ? ' checked' : ''}>${esc(l)}</label>`).join('')}</fieldset>`;
@@ -404,12 +411,12 @@ function renderIndependent(items) {
 function renderResults(items) {
   const g = wb.last, ex = wb.ex, rec = S.ex[ex.id];
   const show = (it, got) => got == null ? '—' : it.kind === 'num' ? fmtNum(got, it.unit) : it.kind === 'choice' ? it.options[got] : it.kind === 'picks' ? got.map(k => it.options.find(o => o[0] === k)?.[1] || k).join(', ') : String(got);
-  $('wq').innerHTML = `<div class="step"><h3>Score: ${g.score} / ${g.max}</h3><p class="note">First independent attempt: ${rec.first ?? '—'} · Best: ${rec.best ?? '—'}. ${g.score >= 70 ? 'That counts as independent for the learning map.' : 'Independent credit needs 70. Try new numbers, or take a guided retry first.'}</p></div>
+  $('wq').innerHTML = `<div class="step"><h3>Score: ${g.score} / ${g.max}</h3><p class="note">First attempt: ${rec.first ?? '—'} · Best: ${rec.best ?? '—'}. ${g.score >= 70 ? `That counts as ${ex.stage} on the learning map.` : `${ex.stage === 'transfer' ? 'Transfer' : 'Independent'} credit needs 70. Try new numbers${ex.stage === 'transfer' ? '' : ', or take a guided retry first'}.`}</p></div>
     <table class="res-t"><thead><tr><th>Deliverable</th><th>You</th><th>Worked solution</th></tr></thead><tbody>${items.map(it => { const row = g.rows.find(r => r.id === it.id); return `<tr><td>${esc(it.label)}<br><span class="${row.ok ? 'ok-t' : 'no-t'}">${row.ok ? '✓' : '✗'} ${Math.round(row.pts * 10) / 10}/${row.max}${row.via ? ' · ' + row.via : ''}</span></td><td>${esc(show(it, row.got))}</td><td>${esc(answerText(it))}${it.formula ? `<div class="fcard">${esc(it.formula)}${it.sub ? `\n= ${esc(it.sub)}` : ''}</div>` : ''}${it.explain ? `<div class="note">${esc(it.explain)}</div>` : ''}</td></tr>`; }).join('')}</tbody></table>
-    <div class="acts" style="margin-top:10px"><button class="btn go" id="wCont">Back to the workshop</button><button class="btn" id="wNew">Try again with new numbers</button><button class="btn" id="wGR">Guided retry</button></div>`;
-  $('wCont').onclick = () => { $('wb').hidden = true; render(); talk(ex.who, g.score >= 70 ? 'happy' : 'normal', g.score >= 70 ? 'Solid analysis. I will use your read on Northfield when we answer them.' : 'Thanks. The worked solution is in your log; we can still decide on the order.', `<div class="acts"><button class="btn go" id="dA">Next</button></div>`, { bind: () => { $('dA').onclick = () => openGuide(); } }); };
-  $('wNew').onclick = () => openWorkbook(ex.id, { variant: pickVariant(ex, wb.variant), mode: 'independent' });
-  $('wGR').onclick = () => openWorkbook(ex.id, { variant: pickVariant(ex, wb.variant), mode: 'guided' });
+    <div class="acts" style="margin-top:10px"><button class="btn go" id="wCont">Back to the workshop</button><button class="btn" id="wNew">Try again with new numbers</button>${ex.stage === 'transfer' ? '' : '<button class="btn" id="wGR">Guided retry</button>'}</div>`;
+  $('wCont').onclick = () => { $('wb').hidden = true; render(); talk(ex.who, g.score >= 70 ? 'happy' : 'normal', ex.id === 'i1-northfield' ? (g.score >= 70 ? 'Solid analysis. I will use your read on Northfield when we answer them.' : 'Thanks. The worked solution is in your log; we can still decide on the order.') : (g.score >= 70 ? 'Solid work. That skill now counts on your learning map.' : 'Thanks. Study the worked solution; you can try new numbers from the learning map any time.'), `<div class="acts"><button class="btn go" id="dA">Next</button></div>`, { bind: () => { $('dA').onclick = () => openGuide(); } }); };
+  $('wNew').onclick = () => openWorkbook(ex.id, { variant: pickVariant(ex, wb.variant), mode: ex.stage });
+  if ($('wGR')) $('wGR').onclick = () => openWorkbook(ex.id, { variant: pickVariant(ex, wb.variant), mode: 'guided' });
 }
 function formulaBook(focus = []) {
   const cards = FORMULAS.slice().sort((a, b) => (focus.includes(b.id) ? 1 : 0) - (focus.includes(a.id) ? 1 : 0));
@@ -421,11 +428,11 @@ function formulaBook(focus = []) {
 /* ================= scene ================= */
 function drawScene() {
   const s = S, g = guide(s) || {};
-  const building = s.chapter === 2 && s.crates > 0;
-  const show = { bench: true, benchCrate: s.chapter === 1 && s.flags.bought && !s.flags.built, rack: s.chapter === 2, kits: s.kits > 0, stackA: s.crates > 0, stackB: s.crates > 0, stackC: s.crates > 0, stackD: building && s.crates >= 1000, stackE: building && s.crates >= 1000, van: true };
+  const building = s.chapter === 2 && s.crates > 0, later = s.chapter >= 3 && s.co, big = later && s.co.demand > 200;
+  const show = { bench: true, benchCrate: s.chapter === 1 && s.flags.bought && !s.flags.built || later, rack: s.chapter >= 2, kits: s.kits > 0 || later, stackA: s.crates > 0 || later, stackB: s.crates > 0 || later, stackC: s.crates > 0 || later, stackD: building && s.crates >= 1000 || big, stackE: building && s.crates >= 1000 || big || (later && s.co.fleet > 0), van: true };
   $('props').innerHTML = Object.entries(PROPS).map(([k, p]) => `<img class="prop pix${k === 'van' ? ' van' : ''}${show[k] ? '' : ' off'}" src="img/props/${p.src}.webp" alt="" style="left:${p.x * 100}%;top:${p.y * 100}%;width:${p.w * 100}%">`).join('');
   const openInv = s.invoices.filter(i => i.status === 'open').length;
-  const sub = { office: openInv ? `${openInv} open invoice${openInv > 1 ? 's' : ''}` : 'books and bank', stockroom: s.kits ? s.kits + ' kits' : 'no kits', production: s.crates ? `${s.crates} crates` : 'idle', dispatch: s.crates ? 'loading' : (s.flags.shipped ? 'van ready' : 'empty') };
+  const sub = later ? { office: 'books, bank and board', stockroom: `${s.co.demand} crates a week`, production: `capacity ${s.co.cap}${s.co.outCap ? ' + ' + s.co.outCap : ''} a week`, dispatch: s.co.fleet ? `${s.co.fleet} rental crates` : 'deliveries' } : { office: openInv ? `${openInv} open invoice${openInv > 1 ? 's' : ''}` : 'books and bank', stockroom: s.kits ? s.kits + ' kits' : 'no kits', production: s.crates ? `${s.crates} crates` : 'idle', dispatch: s.crates ? 'loading' : (s.flags.shipped ? 'van ready' : 'empty') };
   $('hots').innerHTML = Object.entries(SCENE.anchors).map(([k, [x, y]]) => `<button class="hs${g.loc === k ? ' hl' : ''}" data-loc="${k}" style="left:${x * 100}%;top:${y * 100}%" aria-label="${esc(LOCS[k].name + ', ' + sub[k])}"><img class="ico pix" src="img/icons/${LOCS[k].icon}.webp" alt=""><span>${LOCS[k].name}<small>${esc(sub[k])}</small></span></button>`).join('');
   $('hots').querySelectorAll('[data-loc]').forEach(x => { x.onclick = () => clickLoc(x.dataset.loc); });
 }
@@ -482,9 +489,14 @@ function renderTiles(before) {
     ['bs', 'inventory', `Balance sheet ${A === E.claims(s) ? '✓' : '✗'}`, fm(A), ''],
     ['pl', 'interest', 'Profit', fm(P), ''],
     ['jr', 'contract', 'Journal entries', String(s.txns.length), ''],
-    ['soon', 'shareholders', 'Coming soon', String(SOON.length), '', '', true],
+    ['lm', 'shareholders', 'Learning map', `${E.readiness(s).done}/${E.readiness(s).total}`, ''],
   ];
-  $('tiles').innerHTML = T.map(([k, ico, label, val, extra, id, lock]) => `<button class="tile${g.card === k && k !== 'soon' && !label.startsWith('Week') ? ' hl' : ''}${lock ? ' lockt' : ''}" data-card="${k}"${id ? ` id="${id}"` : ''} aria-label="${esc(label + ': ' + val + '. Open panel')}"><img class="ico pix" src="img/icons/${ico}.webp" alt=""><span><small>${esc(label)}</small><b class="num">${esc(val)}</b></span>${extra}</button>`).join('');
+  if (s.chapter >= 3 && s.co) {
+    const pct = (K.yourPct(s) * 100).toFixed(1) + '%', q = s.co.quarters[s.co.quarters.length - 1];
+    T.splice(2, 2, ['debt', 'interest', s.co.frozen ? 'Debt · line frozen' : 'Debt', fm(s.bal.debt), ''], ['own', 'shareholders', 'Your stake', pct, '']);
+    T.splice(5, 1, ['pl', 'interest', q ? 'Last quarter EBIT' : 'Profit', q ? d$(q.ebit) : fm(P), '']);
+  }
+  $('tiles').innerHTML = T.map(([k, ico, label, val, extra, id, lock]) => `<button class="tile${g.card === k && !label.startsWith('Week') ? ' hl' : ''}${lock ? ' lockt' : ''}" data-card="${k}"${id ? ` id="${id}"` : ''} aria-label="${esc(label + ': ' + val + '. Open panel')}"><img class="ico pix" src="img/icons/${ico}.webp" alt=""><span><small>${esc(label)}</small><b class="num">${esc(val)}</b></span>${extra}</button>`).join('');
   $('tiles').querySelectorAll('[data-card]').forEach(b => { b.onclick = () => openCard(b.dataset.card); });
   if (before && before.cash !== s.bal.cash) $('bigCash')?.classList.add('flash');
   if (ui.card && !$('ov').hidden) openCard(ui.card, true);
@@ -493,7 +505,21 @@ function openCard(k, refresh) {
   const s = S, up = s.schedule.filter(e => e.status === 'due' && e.dir !== 'deliver').sort((a, b) => a.day - b.day), P = E.profit(s), A = E.assets(s), neg = v => v ? '−' + fm(v) : '$0';
   const seg = (v, c, l) => A > 0 && v > 0 ? `<div class="seg" style="height:${v / A * 100}%;background:${c}">${l}</div>` : '';
   let html = '';
-  if (k === 'cash') {
+  if (k === 'lm') return learningMap();
+  if (k === 'cash' && s.chapter >= 3 && s.co) {
+    const qs = s.co.quarters;
+    html = `<h2 class="ptitle" id="mTitle">Cash and quarterly results</h2><p class="note">From Chapter 3 the calendar moves a quarter at a time: each decision is followed by 13 weeks of trading. Our minimum cash is ${d$(K.FLOOR)}.</p>
+      <div class="split"><div class="scroll" style="max-height:min(52vh,420px);overflow:auto"><table class="ttab"><thead><tr><th>Quarter</th><th>Sales</th><th>EBITDA</th><th>Interest</th><th>Net income</th></tr></thead><tbody>${qs.map((q, i) => `<tr><td>Q${i + 1} · Ch ${q.ch} · day ${q.day}</td><td class="num">${d$(q.sales)}</td><td class="num">${d$(q.ebitda)}</td><td class="num">${d$(q.interest)}</td><td class="num">${d$(q.ni)}</td></tr>`).join('') || '<tr><td colspan="5">The first quarter is recorded when you commit this chapter’s decision.</td></tr>'}</tbody></table></div>
+      <div><div class="lbl">Bank balance</div><div class="bal num">${fm(s.bal.cash)}</div><div class="lbl">Undrawn bank line</div><div class="bal num" style="font-size:22px">${d$(K.undrawn(s.co))}</div><div class="acts" style="margin-top:8px"><button class="btn" data-src="cash">Where the cash figure comes from</button></div></div></div>`;
+  } else if (k === 'debt') {
+    const ls = s.co?.loans || [];
+    html = `<h2 class="ptitle" id="mTitle">Debt and covenants</h2>${ls.length ? `<table class="src"><thead><tr><th>Loan</th><th>Balance</th><th>Rate</th><th>Limit</th><th>Terms</th></tr></thead><tbody>${ls.map(l => `<tr><td>${esc(l.name)}</td><td class="num">${d$(l.bal)}</td><td class="num">${(l.rate * 100).toFixed(1)}%</td><td class="num">${d$(l.limit)}</td><td>${l.id === 'line' ? `Interest cover ≥ ${l.cov.toFixed(1)}×${s.co.frozen ? ' · <b class="bad">breached: line frozen</b>' : ''}` : 'Term loan'}</td></tr>`).join('')}</tbody></table>` : '<p>No debt. Every dollar of funding so far came from owners and profits.</p>'}
+      <p class="note">Interest is deductible: each $1 of interest saves 25 cents of tax. Fixed obligations also raise the cash we need in a bad quarter.</p><button class="btn" data-src="bs">Every balance-sheet posting</button>`;
+  } else if (k === 'own') {
+    const tot = s.holders.reduce((a, h) => a + h.shares, 0);
+    html = `<h2 class="ptitle" id="mTitle">Ownership</h2>${s.holders.length ? `<table class="src"><thead><tr><th>Holder</th><th>Shares</th><th>Stake</th></tr></thead><tbody>${s.holders.map(h => `<tr><td>${esc(h.name)}</td><td class="num">${h.shares.toLocaleString('en-US')}</td><td class="num">${(h.shares / tot * 100).toFixed(1)}%</td></tr>`).join('')}</tbody></table>
+      ${s.co ? `<p>Indicative value of your stake at 6× run-rate EBITDA, less debt, plus cash: <b>${d$(K.fairPrice(s) * s.holders[0].shares)}</b>${s.co.youDivs ? `, plus ${d$(s.co.youDivs)} of dividends received` : ''}.</p>` : `<p class="note">Book value of your stake today: ${fm(E.claims(s) * s.holders[0].shares / tot - (s.bal.ap + s.bal.dep) * s.holders[0].shares / tot)}. Your stake gets a market value once an outside investor prices the company.</p>`}` : '<p>No shares issued yet. Deposit the founder capital in the office.</p>'}`;
+  } else if (k === 'cash') {
     const rows = [...s.txns.filter(t => t.lines.some(l => l.a === 'cash')).map(t => [t.day, t.memo, t.lines.filter(l => l.a === 'cash').reduce((x, l) => x + (l.dr || 0) - (l.cr || 0), 0), 'Actual']), ...up.map(e => [e.day, e.label, e.dir === 'in' ? e.amt : -e.amt, 'Signed'])].sort((a, b) => a[0] - b[0]);
     let run = 0;
     html = `<h2 class="ptitle" id="mTitle">Cash forecast</h2><p class="note">Two weeks back and eight weeks ahead. Solid is what happened; dashed counts only signed items.${s.chapter === 2 ? ' The red dotted line is our $10,000 floor.' : ''}</p>
@@ -507,14 +533,14 @@ function openCard(k, refresh) {
       <div><h3>Deliveries</h3>${dels.length ? `<div class="rows">${dels.map(e => `<span class="d num">Day ${e.day}</span><span>${esc(e.label)}</span><span class="a">${e.status === 'done' ? 'Delivered' : 'Scheduled'}</span>`).join('')}</div>` : `<p class="note">${s.chapter === 1 ? (s.flags.shipped ? '200 crates delivered on day 7.' : '200 crates for Harbor Greens, due day 7.') : 'No deliveries scheduled.'}</p>`}
       <p class="note">Receivables today: ${fm(s.bal.ar)}. Customer deposits held: ${fm(s.bal.dep)}.</p></div></div>`;
   } else if (k === 'bs') {
-    html = `<h2 class="ptitle" id="mTitle">Balance sheet · day ${s.day}</h2><div class="split"><div class="bs"><div><div class="col" aria-hidden="true">${seg(s.bal.cash, '#14968c', 'Cash')}${seg(s.bal.ar, '#d08a1a', 'Receivables')}${seg(s.bal.inv, '#8a5a32', 'Inventory')}</div>
-      <div class="bsl"><div><span><i class="sw" style="background:#14968c"></i>Cash</span><b class="num">${fm(s.bal.cash)}</b></div><div><span><i class="sw" style="background:#d08a1a"></i>Receivables</span><b class="num">${fm(s.bal.ar)}</b></div><div><span><i class="sw" style="background:#8a5a32"></i>Inventory</span><b class="num">${fm(s.bal.inv)}</b></div><div><span>Total assets</span><b class="num">${fm(A)}</b></div></div></div>
-      <div><div class="col" aria-hidden="true">${seg(s.bal.equity, '#5b4bb0', 'Founders')}${seg(Math.max(0, P), '#262a5c', 'Profit')}${seg(s.bal.ap, '#9a6a00', 'Payables')}${seg(s.bal.dep, '#3a7d44', 'Deposits')}</div>
-      <div class="bsl"><div><span><i class="sw" style="background:#9a6a00"></i>Payables</span><b class="num">${fm(s.bal.ap)}</b></div><div><span><i class="sw" style="background:#3a7d44"></i>Customer deposits</span><b class="num">${fm(s.bal.dep)}</b></div><div><span><i class="sw" style="background:#5b4bb0"></i>Contributed equity</span><b class="num">${fm(s.bal.equity)}</b></div><div><span><i class="sw" style="background:#262a5c"></i>Retained profit</span><b class="num">${fm(P)}</b></div><div><span>Total claims</span><b class="num">${fm(E.claims(s))}</b></div></div></div></div>
+    html = `<h2 class="ptitle" id="mTitle">Balance sheet · day ${s.day}</h2><div class="split"><div class="bs"><div><div class="col" aria-hidden="true">${seg(s.bal.cash, '#14968c', 'Cash')}${seg(s.bal.ar, '#d08a1a', 'Receivables')}${seg(s.bal.inv, '#8a5a32', 'Inventory')}${seg(s.bal.ppe, '#4a6fa5', 'Equipment')}${seg(s.bal.acq, '#7a4a8a', 'Acquired')}</div>
+      <div class="bsl"><div><span><i class="sw" style="background:#14968c"></i>Cash</span><b class="num">${fm(s.bal.cash)}</b></div><div><span><i class="sw" style="background:#d08a1a"></i>Receivables</span><b class="num">${fm(s.bal.ar)}</b></div><div><span><i class="sw" style="background:#8a5a32"></i>Inventory</span><b class="num">${fm(s.bal.inv)}</b></div>${s.bal.ppe ? `<div><span><i class="sw" style="background:#4a6fa5"></i>Equipment and fleet</span><b class="num">${fm(s.bal.ppe)}</b></div>` : ''}${s.bal.acq ? `<div><span><i class="sw" style="background:#7a4a8a"></i>Acquired business</span><b class="num">${fm(s.bal.acq)}</b></div>` : ''}<div><span>Total assets</span><b class="num">${fm(A)}</b></div></div></div>
+      <div><div class="col" aria-hidden="true">${seg(s.bal.equity, '#5b4bb0', 'Owners')}${seg(Math.max(0, P - s.bal.divs - s.bal.treasury), '#262a5c', 'Retained')}${seg(s.bal.debt, '#b8402a', 'Debt')}${seg(s.bal.ap, '#9a6a00', 'Payables')}${seg(s.bal.dep, '#3a7d44', 'Deposits')}</div>
+      <div class="bsl"><div><span><i class="sw" style="background:#9a6a00"></i>Payables</span><b class="num">${fm(s.bal.ap)}</b></div><div><span><i class="sw" style="background:#3a7d44"></i>Customer deposits</span><b class="num">${fm(s.bal.dep)}</b></div>${s.bal.debt ? `<div><span><i class="sw" style="background:#b8402a"></i>Debt</span><b class="num">${fm(s.bal.debt)}</b></div>` : ''}<div><span><i class="sw" style="background:#5b4bb0"></i>Contributed equity</span><b class="num">${fm(s.bal.equity)}</b></div><div><span><i class="sw" style="background:#262a5c"></i>Retained profit${s.bal.divs || s.bal.treasury ? ' after payouts' : ''}</span><b class="num">${fm(P - s.bal.divs - s.bal.treasury)}</b></div><div><span>Total claims</span><b class="num">${fm(E.claims(s))}</b></div></div></div></div>
       <div><div class="ok">Assets ${fm(A)} = claims ${fm(E.claims(s))} ${A === E.claims(s) ? '✓ balanced' : '✗ out of balance'}</div><p>Every transaction changes both sides by the same amount. Click below to see every posting behind these figures.</p><button class="btn" data-src="bs">Every balance-sheet posting</button></div></div>`;
   } else if (k === 'pl') {
     html = `<h2 class="ptitle" id="mTitle">Profit vs cash</h2><div class="split"><div><div class="pc"><div><small>Profit so far</small><b class="num">${fm(P)}</b></div><div><small>Cash from operations</small><b class="num">${fm(s.bal.cash - s.bal.equity)}</b></div></div>
-      <div class="rows" style="font-size:16px"><span></span><span>Sales</span><span class="a num">${fm(s.bal.revenue)}</span><span></span><span>Cost of crates sold</span><span class="a num">${neg(s.bal.cogs)}</span><span></span><span>Payroll</span><span class="a num">${neg(s.bal.payroll)}</span><span></span><span>Rent</span><span class="a num">${neg(s.bal.rent)}</span>${s.bal.freight ? `<span></span><span>Freight</span><span class="a num">${neg(s.bal.freight)}</span>` : ''}<span></span><b>Profit</b><b class="a num">${fm(P)}</b></div></div>
+      <div class="rows" style="font-size:16px"><span></span><span>Sales</span><span class="a num">${fm(s.bal.revenue)}</span><span></span><span>Cost of crates sold</span><span class="a num">${neg(s.bal.cogs)}</span><span></span><span>Payroll</span><span class="a num">${neg(s.bal.payroll)}</span><span></span><span>Rent</span><span class="a num">${neg(s.bal.rent)}</span>${s.bal.freight ? `<span></span><span>Freight</span><span class="a num">${neg(s.bal.freight)}</span>` : ''}${['opex', 'depn', 'interest', 'fees', 'tax'].filter(a => s.bal[a]).map(a => `<span></span><span>${E.ACCT[a]}</span><span class="a num">${neg(s.bal[a])}</span>`).join('')}<span></span><b>Profit</b><b class="a num">${fm(P)}</b></div></div>
       <div><p>Cash from operations leaves out the founders’ ${fm(s.bal.equity)}. The gap between profit and cash is working capital: receivables and inventory we have paid for, less payables and deposits others have given us.</p><button class="btn" data-src="pl">Every profit-and-loss posting</button></div></div>`;
   } else if (k === 'jr') {
     html = `<h2 class="ptitle" id="mTitle">Journal</h2><p class="note">Newest first. Debits equal credits in every entry.</p>${s.txns.length ? `<ul class="jr">${s.txns.slice().reverse().map(t => `<li><div class="m"><span>${esc(t.memo)}</span><span class="num">Day ${t.day}</span></div>${t.lines.map(l => `<div class="l"><span>${E.ACCT[l.a]}</span><span class="num">${l.dr ? 'Dr ' + fm(l.dr) : ''}</span><span class="num">${l.cr ? 'Cr ' + fm(l.cr) : ''}</span></div>`).join('')}</li>`).join('')}</ul>` : '<p>No transactions yet.</p>'}`;
@@ -537,17 +563,17 @@ const STEPS = {
   2: [['c2g2a', 'Guided: how deep is the dip?'], ['c2g2b', 'Guided: next year’s balance sheet'], ['c2i1', 'Project: Northfield’s credit file'], ['c2decide', 'Decide how to take the order'], ['c2run', 'Deliver and collect'], ['c2check', 'Explain the funding need']],
 };
 function renderTop() {
-  const s = S, b = E.beat(s), list = STEPS[s.chapter], i = list.findIndex(x => x[0] === b), g = guide(s) || {}, n = E.nextEvent(s);
+  const s = S, b = E.beat(s), list = STEPS[s.chapter] || laterSteps(s.chapter), i = list.findIndex(x => x[0] === b), g = guide(s) || {}, n = E.nextEvent(s);
   const done = b.startsWith('done');
   const open = $('objective').querySelector('details')?.open ? ' open' : '';
-  $('objective').innerHTML = `<details${open}><summary><h2>${s.chapter === 1 ? 'Objective: ship your first order' : 'Objective: take on Northfield safely'}</h2><small>${done ? `All ${list.length} steps done` : `Step ${i + 1} of ${list.length}: ${esc(list[i]?.[1] || '')}`} · show all</small></summary><ol>${list.map((x, k) => `<li class="${done || k < i ? 'done' : k === i ? 'now' : ''}">${x[1]}</li>`).join('')}</ol></details>`;
+  $('objective').innerHTML = `<details${open}><summary><h2>${s.chapter === 1 ? 'Objective: ship your first order' : s.chapter === 2 ? 'Objective: take on Northfield safely' : 'Objective: ' + esc(K.DECISIONS[s.chapter].title.toLowerCase())}</h2><small>${done ? `All ${list.length} steps done` : `Step ${i + 1} of ${list.length}: ${esc(list[i]?.[1] || '')}`} · show all</small></summary><ol>${list.map((x, k) => `<li class="${done || k < i ? 'done' : k === i ? 'now' : ''}">${x[1]}</li>`).join('')}</ol></details>`;
   $('chapName').textContent = `Chapter ${s.chapter} · ${E.CHAPTERS[s.chapter - 1]}`;
   const can = ['payroll', 'rent', 'collect', 'c2run'].includes(b);
   $('advBtn').disabled = !can; $('advBtn').textContent = can && n ? `Advance to day ${n.day} ▶` : 'Advance ▶';
-  $('advWhy').textContent = can ? n.label : (done ? 'Chapter complete' : 'Finish the current step first');
+  $('advWhy').textContent = can ? n.label : (done ? 'Chapter complete' : s.chapter >= 3 ? 'A quarter passes when you commit the decision' : 'Finish the current step first');
   const speaking = ui.dlg?.who;
-  $('advs').innerHTML = Object.keys(PEOPLE).map(k => { const p = PEOPLE[k]; const nw = !p.lock && g.who === k && speaking !== k; return `<button class="adv${p.lock ? ' lock' : ''}${speaking === k ? ' on' : ''}" data-adv="${k}" aria-label="${esc(p.short + ', ' + p.role + (p.lock ? ', ' + p.lock : '') + (nw ? ', new advice' : ''))}"><img src="${face(k)}" alt="">${nw ? '<span class="new" aria-hidden="true">New</span>' : ''}<span>${esc(p.short)}</span></button>`; }).join('');
-  $('advs').querySelectorAll('[data-adv]').forEach(x => { x.onclick = () => { const p = PEOPLE[x.dataset.adv]; if (p.lock) return talk('priya', 'normal', `${p.short} is our ${p.role.toLowerCase()}. ${p.lock}.`); openGuide(x.dataset.adv); }; });
+  $('advs').innerHTML = Object.keys(PEOPLE).map(k => { const p = PEOPLE[k], lk = lockOf(k); const nw = !lk && g.who === k && speaking !== k; return `<button class="adv${lk ? ' lock' : ''}${speaking === k ? ' on' : ''}" data-adv="${k}" aria-label="${esc(p.short + ', ' + p.role + (lk ? ', ' + lk : '') + (nw ? ', new advice' : ''))}"><img src="${face(k)}" alt="">${nw ? '<span class="new" aria-hidden="true">New</span>' : ''}<span>${esc(p.short)}</span></button>`; }).join('');
+  $('advs').querySelectorAll('[data-adv]').forEach(x => { x.onclick = () => { const p = PEOPLE[x.dataset.adv], lk = lockOf(x.dataset.adv); if (lk) return talk('priya', 'normal', `${p.short} is a ${p.role.toLowerCase()}. ${lk}.`); openGuide(x.dataset.adv); }; });
 }
 function render(before) {
   drawScene(); renderTop(); renderTiles(before);
@@ -560,7 +586,7 @@ function closeM() { $('ov').hidden = true; ui.card = null; }
 $('ov').onclick = e => { if (e.target.id === 'ov') closeM(); };
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('ov').hidden) closeM(); else if (!$('wb').hidden) closeWB(); else if (ui.dlg) { ui.dlg = null; renderDlg(); renderTop(); } });
 function source(k) {
-  const acc = k === 'cash' ? ['cash'] : k === 'bs' ? Object.keys(E.ACCT) : ['revenue', 'cogs', 'payroll', 'rent', 'freight']; let run = 0;
+  const acc = k === 'cash' ? ['cash'] : k === 'bs' ? Object.keys(E.ACCT) : ['revenue', 'cogs', 'payroll', 'rent', 'freight', 'opex', 'depn', 'interest', 'tax', 'fees']; let run = 0;
   const rows = S.txns.flatMap(t => t.lines.filter(l => acc.includes(l.a)).map(l => { if (k === 'cash') run += (l.dr || 0) - (l.cr || 0); return `<tr><td>${t.day}</td><td>${esc(t.memo)}</td><td>${E.ACCT[l.a]}</td><td class="num">${l.dr ? fm(l.dr) : ''}</td><td class="num">${l.cr ? fm(l.cr) : ''}</td>${k === 'cash' ? `<td class="num">${fm(run)}</td>` : ''}</tr>`; }));
   modal(`<h2 id="mTitle">${k === 'cash' ? 'Where the cash figure comes from' : k === 'bs' ? 'Every balance-sheet posting' : 'Every profit-and-loss posting'}</h2><p class="note">Day, transaction and both sides of each entry. Debits equal credits in every transaction.</p><div class="scroll"><table class="src"><thead><tr><th>Day</th><th>Transaction</th><th>Account</th><th>Debit</th><th>Credit</th>${k === 'cash' ? '<th>Balance</th>' : ''}</tr></thead><tbody>${rows.join('') || '<tr><td colspan="6">No postings yet.</td></tr>'}</tbody></table></div>`);
 }
@@ -573,9 +599,10 @@ function learningMap() {
   const r = E.readiness(S);
   modal(`<h2 id="mTitle">Learning map</h2><p>Every exam skill appears three times: guided, then an independent project, then an independent transfer project in a later chapter. Readiness is separate from company performance.</p>
     <div class="scroll"><table class="lm"><thead><tr><th>Skill cluster</th>${STAGES.map(s => `<th>${s[0].toUpperCase() + s.slice(1)}</th>`).join('')}</tr></thead><tbody>${CLUSTERS.map(([id, name, where]) => `<tr><td>${esc(name)}</td>${STAGES.map((st, i) => `<td class="${r.map[id][st] ? 'y' : 'n'}">${r.map[id][st] ? '✓' : '—'}<br><span class="note">${where[i]}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div>
-    <p class="note">${r.done} of ${r.total} stages complete. The open-book practice final (the Board Vote) unlocks after Chapter 10.</p><div class="acts"><button class="btn" id="lmFB">Open the Formula Book</button></div>`, () => { $('lmFB').onclick = () => formulaBook(); });
+    <p class="note">${r.done} of ${r.total} stages complete. ${E.boardOpen(S) ? `The Board Vote is open${S.bv.best != null ? `; your best score is ${S.bv.best}/100` : ''}.` : 'The open-book practice final (the Board Vote) opens after Chapter 10, or once every skill has its guided stage.'}</p><div class="acts"><button class="btn" id="lmFB">Open the Formula Book</button>${E.boardOpen(S) ? '<button class="btn go" id="lmBV">Open the Board Vote</button>' : ''}${E.beat(S) === 'done10' && !S.ex['tf-growth']?.done ? '<button class="btn" id="lmTF">Final transfer project</button>' : ''}</div>`, () => { $('lmFB').onclick = () => formulaBook(); if ($('lmBV')) $('lmBV').onclick = () => { closeM(); openBoard(); }; if ($('lmTF')) $('lmTF').onclick = () => { closeM(); openWorkbook('tf-growth'); }; });
 }
 function results() {
+  if (S.chapter >= 3) return resultsLater(S.chapter);
   const sc = E.score(save.actions), ch = S.chapter, r = E.readiness(S);
   if (ch === 1) {
     const w = S.checks.where, l = S.checks.late, met = S.schedule.filter(e => e.ch === 1 && e.dir === 'out' && e.status === 'done').length;
@@ -591,19 +618,20 @@ function results() {
   modal(`<h2 id="mTitle">Chapter 2 complete: The Order That Is Too Big</h2><p>You chose: ${esc(E.ORDER_OPTIONS[S.c2.opt])}.</p>
     <div class="res"><div><small>Profit vs declining</small><b class="num">${fms(ps.find(p => p.opt === S.c2.opt).contribution)}</b></div><div><small>Objective</small><b>${mine.objective}/50</b></div><div><small>Stayed above floor</small><b>${mine.feasibility}/30</b></div><div><small>Held if paid late</small><b>${mine.robustness}/20</b></div><div><small>Northfield project, first try</small><b>${rec?.first ?? '—'}/100</b></div><div><small>CFO score</small><b>${sc.total}</b></div></div>
     <h3>Every option, scored the same way</h3><div class="scroll"><table class="src"><thead><tr><th>Option</th><th></th><th></th><th>Low point</th><th>Score</th></tr></thead><tbody>${ps.map(p => `<tr><td>${esc(E.ORDER_OPTIONS[p.opt])}</td><td></td><td></td><td class="num">${fm(p.low)}</td><td class="num">${E.orderScore(p, best).total}</td></tr>`).join('')}</tbody></table></div>
-    <h3>Learning map</h3><p>${r.done} of ${r.total} stages complete.</p><h3>The campaign</h3>${chapterMap()}<p class="note">Chapter 3, The First Backer, arrives in the next build. Your company is saved.</p>
-    <div class="acts" style="margin-top:12px"><button class="btn go" id="rK">Keep exploring</button><button class="btn" id="rL">Learning map</button>${ui.online ? '<button class="btn" id="rB">Leaderboard</button>' : ''}</div>`,
-  () => { $('rK').onclick = closeM; $('rL').onclick = learningMap; if ($('rB')) $('rB').onclick = leaderboard; });
+    <h3>Learning map</h3><p>${r.done} of ${r.total} stages complete.</p><h3>The campaign</h3>${chapterMap()}
+    <div class="acts" style="margin-top:12px"><button class="btn go" id="rN">Start Chapter 3</button><button class="btn" id="rK">Keep exploring</button><button class="btn" id="rL">Learning map</button>${ui.online ? '<button class="btn" id="rB">Leaderboard</button>' : ''}</div>`,
+  () => { $('rK').onclick = closeM; $('rL').onclick = learningMap; if ($('rB')) $('rB').onclick = leaderboard; $('rN').onclick = () => startChapter(3); });
 }
 function restart(chapterOnly) {
   ui.bar = null;
   if (chapterOnly && S.chapter === 2) { const i = save.actions.findIndex(a => a.type === 'startCh2'); save.actions = save.actions.slice(0, i + 1); }
+  else if (chapterOnly && S.chapter >= 3) { const i = save.actions.findIndex(a => a.type === 'startChapter' && a.n === S.chapter); save.actions = save.actions.slice(0, i + 1); }
   else { save.actions = []; save.views = {}; save.runId = newRun(); }
   persist(); Object.assign(ui, { dlg: null, cf: false, lastBeat: null }); rebuild(); closeM(); $('wb').hidden = true; render();
 }
 $('menuBtn').onclick = () => modal(`<h2 id="mTitle">Menu</h2><p class="note">${ui.user ? `Signed in as ${esc(ui.user.display)}. Progress saves to your account after every decision.` : 'Progress saves in this browser after every decision. Sign in to keep it in your account and appear on the leaderboard.'}</p>
   <h3>Campaign</h3>${chapterMap()}<div class="acts" style="margin-top:8px"><button class="btn" id="mLM">Learning map</button><button class="btn" id="mOwn">Ownership</button><button class="btn" id="mFB">Formula Book</button><button class="btn" id="lgB">Advice log (${save.log.length})</button></div>
-  <h3>Start over</h3><div class="acts">${S.chapter === 2 ? '<button class="btn" id="rc">Restart Chapter 2 from its checkpoint</button>' : ''}<button class="btn" id="rs">Start a new company</button></div>
+  <h3>Start over</h3><div class="acts">${S.chapter >= 2 ? `<button class="btn" id="rc">Restart Chapter ${S.chapter} from its checkpoint</button>` : ''}<button class="btn" id="rs">Start a new company</button></div>
   <h3>Save code</h3><p class="note">For moving a guest save between browsers.</p><textarea id="sv" readonly aria-label="Save code">${esc(JSON.stringify({ schema: 2, runId: save.runId, actions: save.actions }))}</textarea><div class="acts"><button class="btn" id="cp">Copy save code</button><span id="cpM" class="note"></span></div>
   <h3>Load a save code</h3><textarea id="ld" aria-label="Paste a save code"></textarea><div class="acts"><button class="btn" id="ldB">Load</button><span id="ldM" class="note"></span></div>`, () => {
   $('mOwn').onclick = ownership;
@@ -612,7 +640,7 @@ $('menuBtn').onclick = () => modal(`<h2 id="mTitle">Menu</h2><p class="note">${u
   $('ldB').onclick = () => { try { const o = JSON.parse($('ld').value); if (o.schema !== 2 || !Array.isArray(o.actions) || E.replay(o.actions).error) throw new Error('bad'); save.actions = o.actions; save.runId = o.runId || save.runId; persist(); rebuild(); ui.dlg = null; ui.lastBeat = null; closeM(); render(); } catch { $('ldM').textContent = 'That save code is not valid. Nothing was changed.'; } };
   $('rs').onclick = () => restart(false); if ($('rc')) $('rc').onclick = () => restart(true);
 });
-const ownership = () => modal(`<h2 id="mTitle">Ownership</h2>${S.holders.length ? `<table class="src"><thead><tr><th>Holder</th><th></th><th></th><th>Shares</th><th>Stake</th></tr></thead><tbody>${S.holders.map(h => `<tr><td>${esc(h.name)}</td><td></td><td></td><td class="num">${h.shares.toLocaleString()}</td><td class="num">50%</td></tr>`).join('')}</tbody></table><p class="note">Book value of your half today: ${fm(E.claims(S) / 2 - (S.bal.ap + S.bal.dep) / 2)}. Your stake gets a market value once an outside investor prices the company.</p>` : '<p>No shares issued yet. Deposit the founder capital in the office.</p>'}`);
+const ownership = () => openCard('own');
 $('advBtn').onclick = () => advance();
 
 /* ================= accounts and leaderboard ================= */
@@ -644,14 +672,136 @@ async function leaderboard() {
   try {
     const r = await api('leaderboard');
     const meRow = r.me && !r.rows.some(x => x.username === r.me.username) ? r.me : null;
-    const row = x => `<tr class="${ui.user && x.username === ui.user.username ? 'me' : ''}"><td class="num">${x.rank}</td><td>${esc(x.display)}</td><td class="num">${x.chaptersDone}</td><td class="num">${x.readiness}/${x.readinessTotal}</td><td class="num">${x.learning}</td><td class="num">${x.total}</td></tr>`;
-    modal(`<h2 id="mTitle">Leaderboard</h2><p class="note">${r.players} player${r.players === 1 ? '' : 's'}. CFO score = chapter outcome scores + learning points. Every score is recomputed on the server by replaying the player’s decisions.</p>
-      <div class="scroll"><table class="lb"><thead><tr><th>#</th><th>Player</th><th>Chapters</th><th>Readiness</th><th>Learning</th><th>CFO score</th></tr></thead><tbody>${r.rows.map(row).join('') || '<tr><td colspan="6">No scores yet. Be the first.</td></tr>'}${meRow ? row(meRow) : ''}</tbody></table></div>
+    const row = x => `<tr class="${ui.user && x.username === ui.user.username ? 'me' : ''}"><td class="num">${x.rank}</td><td>${esc(x.display)}</td><td class="num">${x.chaptersDone}</td><td class="num">${x.readiness}/${x.readinessTotal}</td><td class="num">${x.learning}</td><td class="num">${x.wealth != null ? d$(x.wealth) : '—'}</td><td class="num">${x.final ?? '—'}</td><td class="num">${x.total}</td></tr>`;
+    modal(`<h2 id="mTitle">Leaderboard</h2><p class="note">${r.players} player${r.players === 1 ? '' : 's'}. CFO score = chapter outcome scores + learning points + best Board Vote score. Every score is recomputed on the server by replaying the player’s decisions.</p>
+      <div class="scroll"><table class="lb"><thead><tr><th>#</th><th>Player</th><th>Chapters</th><th>Readiness</th><th>Learning</th><th>Founder wealth</th><th>Final</th><th>CFO score</th></tr></thead><tbody>${r.rows.map(row).join('') || '<tr><td colspan="8">No scores yet. Be the first.</td></tr>'}${meRow ? row(meRow) : ''}</tbody></table></div>
       ${ui.user ? '' : '<div class="acts" style="margin-top:10px"><button class="btn go" id="lbIn">Sign in to appear here</button></div>'}`, () => { if ($('lbIn')) $('lbIn').onclick = () => accountModal('in'); });
   } catch (e) { modal(`<h2 id="mTitle">Leaderboard</h2><p>${esc(e.message)}</p>`); }
 }
 $('tUser').onclick = () => accountModal(ui.user ? 'in' : 'in');
 $('lbBtn').onclick = leaderboard;
+
+/* ================= Chapters 3–10 ================= */
+const CH_OPEN = {
+  3: ['elena', 'happy', 'office', 'Northfield wants a standing order!', 'Northfield wants 200 crates every week from now on. That ties up $93,600 before their first payment, and Sam from the bank has an offer, as does an investor.'],
+  4: ['mateo', 'concerned', 'production', 'The bench is full.', 'Demand has reached 360 crates a week and the bench makes 200. We are turning orders away. Before we buy anything, let us practise ranking projects.'],
+  5: ['elena', 'happy', 'dispatch', 'Rent crates by the trip?', 'Customers want to rent crates by the trip instead of buying them. Before we commit, Priya wants a discount rate that fits rental risk.'],
+  6: ['priya', 'panicked', 'office', 'Bad quarter ahead.', 'A defective batch must be replaced for $12,000, and our biggest customer just told us their payment will be 28 days late. Let us get ready before we choose a remedy.'],
+  7: ['jordan', 'normal', 'office', 'The board wants its money.', 'The crisis is behind us and cash is building. The board wants a plan for it: keep it, pay it out, or invest it.'],
+  8: ['elena', 'happy', 'office', 'A business for sale.', 'The owner of a wash-and-repair network wants to sell. It would fill the service gap our customers keep asking about.'],
+  9: ['elena', 'happy', 'office', 'A national account!', 'A national chain wants rental crates in every region on 60-day terms. It is the biggest offer we have ever had.'],
+  10: ['jordan', 'happy', 'office', 'An offer for the company.', 'A strategic buyer wants to buy Relay Crate outright. Before we listen, value our own shares.'],
+};
+function laterSteps(n) {
+  return [...exercisesFor(n).map(ex => [`c${n}:${ex.id}`, `${ex.stage === 'guided' ? 'Guided' : ex.stage === 'transfer' ? 'Transfer' : 'Project'}: ${ex.title}`]), [`c${n}:decide`, `Decide: ${K.DECISIONS[n].title.toLowerCase()}`], [`c${n}:check`, 'Concept check']];
+}
+function guideLater(s) {
+  const b = E.beat(s), n = s.chapter, [ow, om, loc, oshort, otext] = CH_OPEN[n], D = K.DECISIONS[n];
+  if (b === 'done' + n) return { who: 'priya', mood: 'happy', loc, short: `Chapter ${n} is done.`, text: n === 10 ? 'That is the whole campaign. See how you did, then sit the Board Vote, the open-book practice final.' : `Chapter ${n} is closed and a quarter of trading is on the books. See how you did.`, act: ['See chapter results', () => results()] };
+  if (b.endsWith(':decide')) return { who: D.who, mood: 'normal', loc, short: D.title + '.', text: D.brief, act: ['Open the decision sheet', () => decideChapter(n)] };
+  if (b.endsWith(':check')) return { who: K.CHECKS[n].who, mood: 'normal', loc, short: 'One question before we close.' };
+  if (b.endsWith(':stuck')) return { who: 'priya', mood: 'panicked', loc, short: 'We missed a payment.', text: 'Cash ran out during the quarter. Restart this chapter from its checkpoint from the menu and choose a safer plan.' };
+  const exId = b.split(':')[1], ex = EXERCISES[exId], first = exercisesFor(n)[0].id === exId;
+  const verb = ex.stage === 'guided' ? 'Open the worksheet' : 'Open the project';
+  if (first) return { who: ow, mood: om, loc, short: oshort, text: otext, act: [verb, () => openWorkbook(exId)] };
+  return { who: ex.who, mood: 'normal', loc, short: ex.title, text: ex.stage === 'guided' ? ex.intro : `${ex.intro} ${ex.stage === 'transfer' ? 'This is a transfer project: no hints until you submit.' : 'Your project: no hints until you submit.'}`, act: [verb, () => openWorkbook(exId)] };
+}
+function startChapter(n) { closeM(); const x = dispatch('startChapter', { n }); if (x && !x.err) { ui.dlg = null; ui.bar = null; ui.lastBeat = null; render(); } }
+function decideChapter(n) {
+  const D = K.DECISIONS[n], ps = K.decisionBoard(S, n);
+  const card = p => `<button class="optc${p.feasible ? '' : ' na'}" data-opt="${p.opt}"${p.feasible ? '' : ' aria-disabled="true"'}><b>${esc(p.label)}</b><span class="m">${p.rows.map(([l, v, bad]) => `<span>${esc(l)}: <b class="${bad ? 'bad' : ''}">${esc(v)}</b></span>`).join('')}${p.feasible ? '' : '<span><b class="bad">Not available on these numbers</b></span>'}</span></button>`;
+  modal(`<div class="dhead"><img src="${face(D.who)}" alt=""><div><h2 id="mTitle">${esc(D.title)}</h2><p>${esc(D.brief)}</p></div></div><p class="note"><b>How the board scores this:</b> ${esc(D.rubric)}</p>${ps.shared ? `<div class="shared">${ps.shared.map(([l, v, bad]) => `<span>${esc(l)}: <b class="${bad ? 'bad' : ''}">${esc(v)}</b></span>`).join('')}</div>` : ''}<div class="opt dopt">${ps.map(card).join('')}</div>`,
+    () => document.querySelectorAll('[data-opt]').forEach(b => { b.onclick = () => { const p = ps.find(x => x.opt === b.dataset.opt); if (!p.feasible) return; confirmChapter(n, p); }; }), 'panel decide');
+}
+function confirmChapter(n, p) {
+  const D = K.DECISIONS[n];
+  modal(`<div class="dhead"><img src="${face(D.who)}" alt=""><div><h2 id="mTitle">Commit?</h2><p>${esc(p.label)}</p></div></div><p class="note">${n < 10 ? 'Committing books the decision and moves the calendar forward one quarter of trading.' : 'This ends the campaign.'}</p><div class="acts"><button class="btn go" id="dC">Commit</button><button class="btn" id="dN">Go back</button></div>`, () => {
+    $('dN').onclick = () => decideChapter(n);
+    $('dC').onclick = () => {
+      const before = { ...S.bal }, r = dispatch('decide', { opt: p.opt }); if (!r || r.err) return;
+      closeM(); render(before);
+      const q = S.co.quarters[S.co.quarters.length - 1];
+      const msg = n === 10 ? (S.co.exit.sold ? `Signed. Your share of the proceeds, with dividends received, is ${d$(S.co.exit.you)}.` : `We keep going. At our base-case DCF your stake is worth ${d$(S.co.exit.you)}, still at risk in the business.`)
+        : `Committed. A quarter later: sales ${d$(q.sales)}, EBIT ${d$(q.ebit)}, and cash of ${fm(S.bal.cash)}.${S.co.frozen && n === 6 ? ' Our interest cover fell below 2.0×, so the bank froze the rest of the line.' : ''}`;
+      coins();
+      talk(D.who, n === 10 && S.co.exit.millionaire ? 'happy' : 'normal', msg, `<div class="links"><button data-card="cash">See the quarter</button></div><div class="acts"><button class="btn go" id="dA">Next</button></div>`, { bind: () => { $('dA').onclick = () => openGuide(); } });
+    };
+  }, 'panel');
+}
+function askCheck(n, extra = '') {
+  const Q = K.CHECKS[n], key = 'c' + n, c = S.checks[key];
+  const next = `<div class="acts"><button class="btn go" id="dA">Next</button></div>`, bind = { overlay: true, bind: () => { $('dA').onclick = () => openGuide(); } };
+  if (c?.stage === 1) {
+    return talk(Q.who, 'normal', '', `${extra}<p>${esc(Q.fresh.q)}</p><div class="numin"><label for="qN">${esc(UNIT_LABEL[Q.fresh.unit] || 'Answer')}</label><input id="qN" inputmode="decimal" autocomplete="off"><button class="btn go" id="qGo">Check</button></div>`,
+      { overlay: true, bind: () => { const go = () => { const v = parseNum($('qN').value, Q.fresh.unit, Q.fresh.answer); if (!itemOk({ kind: 'num', unit: Q.fresh.unit, answer: Q.fresh.answer }, v)) return askCheck(n, `<div class="fb bad">Not quite. Look again at the Formula Book card for this idea.</div>`); dispatch('check', { key, correct: true }); render(); talk(Q.who, 'happy', '', `<div class="fb">Yes: ${esc(fmtNum(Q.fresh.answer, Q.fresh.unit))}.</div>${next}`, bind); }; $('qGo').onclick = go; $('qN').onkeydown = e => { if (e.key === 'Enter') go(); }; } });
+  }
+  talk(Q.who, 'normal', '', `${extra}<p>${esc(Q.q)}</p><div class="opts">${Q.options.map((o, i) => `<button data-o="${i}">${esc(o)}</button>`).join('')}</div>`,
+    { overlay: true, bind: () => document.querySelectorAll('[data-o]').forEach(b => { b.onclick = () => { const okk = +b.dataset.o === Q.answer; dispatch('check', { key, correct: okk }); render(); if (okk) return talk(Q.who, 'happy', '', `<div class="fb">${esc(Q.good)}</div>${next}`, bind); askCheck(n, `<div class="fb bad">${esc(Q.bad)}</div>`); }; }) });
+}
+function stateBeforeDecision(n) {
+  let s = E.init();
+  for (const a of save.actions) { if (a.type === 'decide' && s.chapter === n) return s; const r = E.reduce(s, a); if (!r.err) s = r.s; }
+  return null;
+}
+function resultsLater(n) {
+  const sc = E.score(save.actions), r = E.readiness(S), cx = S.cx[n], D = K.DECISIONS[n], prev = stateBeforeDecision(n);
+  const ps = prev ? K.decisionBoard(prev, n) : [];
+  const exs = exercisesFor(n).map(ex => { const rec = S.ex[ex.id]; return `<div><small>${esc(ex.title)}</small><b>${ex.stage === 'guided' ? (rec?.done ? (rec.reveals ? 'Done with help' : 'Done') : '—') : `${rec?.first ?? '—'}/100`}</b></div>`; }).join('');
+  const fin = n === 10 && S.co.exit;
+  modal(`<h2 id="mTitle">Chapter ${n} complete: ${esc(E.CHAPTERS[n - 1])}</h2><p>You chose: ${esc(D.options[cx.opt])}.</p>
+    ${fin ? `<div class="res big"><div><small>${fin.sold ? 'Your proceeds and dividends' : 'Your stake at the base DCF'}</small><b class="num">${d$(fin.you)}</b></div><div><small>Millionaire?</small><b>${fin.millionaire ? 'Yes' : 'Not yet'}</b></div><div><small>${fin.sold ? 'Equity proceeds' : 'Equity value'}</small><b class="num">${d$(fin.eq)}</b></div><div><small>Enterprise value</small><b class="num">${d$(fin.ev)}</b></div></div>` : ''}
+    <div class="res"><div><small>Objective</small><b>${cx.objective}/50</b></div><div><small>Feasibility</small><b>${cx.feasibility}/30</b></div><div><small>Robustness</small><b>${cx.robustness}/20</b></div><div><small>Outcome score</small><b>${cx.total}/100</b></div><div><small>Bank cash</small><b class="num">${fm(S.bal.cash)}</b></div><div><small>CFO score</small><b>${sc.total}</b></div>${exs}</div>
+    <h3>Every option, scored the same way</h3><div class="scroll"><table class="src"><thead><tr><th>Option</th><th>Objective</th><th>Feasible</th><th>Robust</th><th>Score</th></tr></thead><tbody>${ps.map(p => `<tr${p.opt === cx.opt ? ' class="me"' : ''}><td>${esc(p.label)}</td><td class="num">${p.objective}</td><td class="num">${p.feasibility}</td><td class="num">${p.robustness}</td><td class="num">${p.total}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note">Learning map: ${r.done} of ${r.total} stages complete.</p>
+    <div class="acts" style="margin-top:10px">${n < 10 ? `<button class="btn go" id="rN">Start Chapter ${n + 1}: ${esc(E.CHAPTERS[n])}</button>` : `<button class="btn go" id="rBV">Sit the Board Vote</button>${S.ex['tf-growth']?.done ? '' : '<button class="btn" id="rTF">Final transfer project</button>'}`}<button class="btn" id="rL">Learning map</button><button class="btn" id="rK">Keep exploring</button>${ui.online ? '<button class="btn" id="rB">Leaderboard</button>' : ''}</div>`,
+  () => { $('rK').onclick = closeM; $('rL').onclick = learningMap; if ($('rB')) $('rB').onclick = leaderboard; if ($('rN')) $('rN').onclick = () => startChapter(n + 1); if ($('rBV')) $('rBV').onclick = () => { closeM(); openBoard(); }; if ($('rTF')) $('rTF').onclick = () => { closeM(); openWorkbook('tf-growth'); }; });
+}
+
+/* ================= The Board Vote ================= */
+const bv = { form: null, answers: {}, done: null, t0: 0, timer: false };
+function openBoard() {
+  if (!E.boardOpen(S)) return talk('priya', 'normal', 'The Board Vote opens after Chapter 10, or once every skill on the learning map has its guided stage.');
+  const form = nextForm(S.bv.attempts.length);
+  const draft = save.bvDraft?.form === form ? save.bvDraft.answers : {};
+  Object.assign(bv, { form, answers: draft, done: null, t0: Date.now() });
+  ui.dlg = null; renderDlg(); $('wb').hidden = false; renderBoard();
+}
+function bvItems() { return boardItems(FORMS[bv.form]); }
+function renderBoard() {
+  const F = FORMS[bv.form], items = bvItems(), tables = boardExhibits(F);
+  const attempt = S.bv.attempts.length + 1, early = E.beat(S) !== 'done10';
+  $('wbox').innerHTML = `<header class="wh"><img src="${face('jordan')}" alt=""><div><h2 id="wbT">The Board Vote · ${esc(F.title)}<span class="badge independent">Practice final · attempt ${attempt}</span></h2><div class="note">Friday, 9:00 a.m. The board meets at noon: a funding plan and a recommendation by the vote. In this scenario Relay Crate has one outside investor, whose representative, Jordan, chairs the board. Open book, untimed. Feedback after you submit.${early ? ' You have not finished Chapter 10 yet, so expect gaps.' : ''}</div></div><div class="sp"><button class="btn" id="bvT" aria-pressed="${bv.timer}">${bv.timer ? 'Hide timer' : 'Practice timer'}</button><span id="bvClock" class="note" aria-live="off"></span><button class="btn" id="wX">Save and close</button></div></header>
+    <div class="wbody"><section class="wx" aria-label="Exhibits">${tables.map(t => `<table class="xt"><caption>${esc(t.title)}</caption><thead><tr>${t.cols.map(c => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(([label, , ...vals]) => `<tr><td>${esc(label)}</td>${vals.map(x => `<td class="num">${typeof x === 'number' ? x.toLocaleString('en-US') : esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('')}<textarea class="scratch" id="wPad" hidden aria-label="Scratchpad">${esc(save.notes || '')}</textarea></section><section class="wq" id="wq" aria-label="Board questions"></section></div>
+    <footer class="wf">${tools()}</footer>`;
+  $('wX').onclick = () => { saveBvDraft(); closeWB(); };
+  $('bvT').onclick = () => { bv.timer = !bv.timer; renderBoard(); };
+  bindTools({ formulas: ['plug', 'days', 'eva', 'mm', 'beta', 'fcf', 'tv', 'bridge', 'syn'] });
+  if (bv.timer) { const tick = () => { const el = $('bvClock'); if (!el || !bv.timer) return; const m = Math.floor((Date.now() - bv.t0) / 60000); el.textContent = `${m} min (suggested 120)`; setTimeout(tick, 15000); }; tick(); }
+  if (bv.done) return renderBoardResults(items);
+  const part = p => items.filter(it => it.part === p).map(it => `<div class="step" id="st-${it.id}"><h3>${esc(it.label)} <span class="note">(${it.pts} pts)</span></h3>${it.note ? `<p class="note">${esc(it.note)}</p>` : ''}${inputFor(it, 'b-' + it.id, bv.answers[it.id] ?? '')}</div>`).join('');
+  $('wq').innerHTML = `<div class="step"><h3>Part 1 · Cash, financing and reasoning (40)</h3><p class="note">Scenes 1 and 2: treasury handover and the board briefing.</p></div>${part(1)}<div class="step"><h3>Part 2 · ${F.kind === 'project' ? 'Investment decision' : 'The buyout'} (60)</h3><p class="note">Scenes 3 and 4: value the case, then vote. If you are unsure of your WACC, you can carry the supplied 10% instead: both earn credit when used consistently.</p></div>${part(2)}
+    <div class="acts"><button class="btn go" id="bvSub">Submit the vote</button><span class="err" id="wErr"></span></div>`;
+  items.forEach(it => { if (it.kind === 'classify' && Array.isArray(bv.answers[it.id])) bv.answers[it.id].forEach((v, i) => { const el = $(`b-${it.id}-${i}`); if (el) el.value = v; }); });
+  $('wq').oninput = $('wq').onchange = () => { readBv(items); saveBvDraft(); };
+  $('bvSub').onclick = () => {
+    readBv(items);
+    const missing = items.filter(it => it.pts > 0 && (bv.answers[it.id] == null || (typeof bv.answers[it.id] === 'number' && !Number.isFinite(bv.answers[it.id])) || (Array.isArray(bv.answers[it.id]) && (!bv.answers[it.id].length || bv.answers[it.id].some(x => x === '')))));
+    if (missing.length && !$('bvSub').dataset.sure) { $('wErr').textContent = `${missing.length} answers are blank. Press Submit again to hand in anyway.`; $('bvSub').dataset.sure = '1'; return; }
+    const r = dispatch('bvSubmit', { form: bv.form, answers: bv.answers }); if (!r || r.err) return;
+    save.bvDraft = null; persist(); bv.done = r.info.grade; renderBoard();
+  };
+}
+function readBv(items) { for (const it of items) { const v = readInput(it, 'b-' + it.id); if (it.kind === 'num' && $('b-' + it.id)?.value.trim() === '') delete bv.answers[it.id]; else if (v != null) bv.answers[it.id] = v; } }
+function saveBvDraft() { save.bvDraft = { form: bv.form, answers: bv.answers }; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ignore */ } }
+function renderBoardResults(items) {
+  const g = bv.done, F = FORMS[bv.form], nf = nextForm(S.bv.attempts.length);
+  const show = (it, got) => got == null || got === '' ? '—' : it.kind === 'num' ? (Number.isFinite(got) ? fmtNum(got, it.unit) : '—') : it.kind === 'choice' ? (it.options[got] ?? '—') : it.kind === 'picks' ? got.map(k => it.options.find(o => o[0] === k)?.[1] || k).join(', ') : it.kind === 'classify' ? it.items.map(([l], i) => `${l}: ${got[i] || '—'}`).join('; ') : String(got);
+  $('wq').innerHTML = `<div class="step"><h3>Board Vote score: ${g.score} / 100</h3><p>Part 1: ${g.part1} / 40 · Part 2: ${g.part2} / 60. ${g.ready ? 'That meets the in-game readiness benchmark (80 overall, 70% in each part).' : 'The readiness benchmark is 80 overall with 70% in each part. Study the worked key, then retest with a fresh form.'}</p><p class="note">${F.id === 'C' ? 'The $6.80 ask is above the most a buyer can justify even with synergies, so walk away or counter at or below it.' : F.id === 'B' ? 'Form B supports conditional approval or renegotiation, or a quantified approval: the board grades judgment, not a single ending.' : 'Form A supports approval under both sensitivities, with its dependence on terminal value kept visible.'} In every form, the reserve facility with the minimum base draw meets the board’s constraint.</p></div>
+    <table class="res-t"><thead><tr><th>Question</th><th>You</th><th>Worked key</th></tr></thead><tbody>${items.filter(it => it.pts > 0).map(it => { const row = g.rows.find(r => r.id === it.id); return `<tr><td>${esc(it.label)}<br><span class="${row.ok ? 'ok-t' : 'no-t'}">${row.ok ? '✓' : '✗'} ${row.pts}/${row.max}${row.via ? ' · ' + row.via : ''}</span></td><td>${esc(show(it, bv.answers[it.id]))}</td><td>${esc(answerText(it))}</td></tr>`; }).join('')}</tbody></table>
+    <div class="acts" style="margin-top:10px"><button class="btn go" id="bvR">Retest with ${esc(FORMS[nf].title)}</button><button class="btn" id="bvC">Back to the workshop</button></div>`;
+  $('bvR').onclick = () => openBoard();
+  $('bvC').onclick = () => { closeWB(); talk('jordan', g.score >= 80 ? 'happy' : 'normal', g.score >= 80 ? 'The board is convinced. That is exam-ready work.' : 'Thank you. The worked key is in the vote record; a fresh form is waiting when you are ready.'); };
+}
 
 /* ================= boot ================= */
 function titleScreen(hasSave) {

@@ -1,10 +1,12 @@
 // Pure game engine shared by the browser, the tests and the server.
 // reduce(state, action) never mutates its input; money in integer cents; time in calendar days.
-import { EXERCISES, itemsOf, itemOk, gradeIndependent, CLUSTERS, STAGES } from './content.js';
+import { EXERCISES, itemsOf, itemOk, gradeIndependent, CLUSTERS, STAGES, exercisesFor } from './content.js';
+import { DECISIONS, decisionBoard, coInit, postQuarter } from './chapters.js';
+import { FORMS, gradeBoard, nextForm } from './board.js';
 
 export const C = d => Math.round(d * 100);
 export const CHAPTERS = ['Open for Business', 'The Order That Is Too Big', 'The First Backer', 'The Workshop Is Full', 'Rent by the Trip', 'The Bad Quarter', 'The Board Wants Its Money', 'Buy the Missing Piece', 'The Growth Trap', 'The Millionaire Decision'];
-export const BUILT_CHAPTERS = 2;
+export const BUILT_CHAPTERS = 10;
 
 /* ---------------- fixtures ---------------- */
 export const CH1 = { kits: 200, kitCost: C(30), price: C(65), shipDay: 7, terms: 30, payroll: C(2000), payDay: 14, rent: C(1000), rentDay: 21, each: C(25000), shares: 50000 };
@@ -22,9 +24,9 @@ export const ORDER_OPTIONS = {
 };
 
 /* ---------------- ledger ---------------- */
-const DEBIT = ['cash', 'ar', 'inv', 'cogs', 'payroll', 'rent', 'freight'];
-export const ACCT = { cash: 'Cash', ar: 'Accounts receivable', inv: 'Inventory', ap: 'Accounts payable', dep: 'Customer deposits', equity: 'Contributed equity', revenue: 'Sales', cogs: 'Cost of crates sold', payroll: 'Payroll', rent: 'Rent', freight: 'Freight' };
-export const ASSET_KEYS = ['cash', 'ar', 'inv'];
+const DEBIT = ['cash', 'ar', 'inv', 'cogs', 'payroll', 'rent', 'freight', 'ppe', 'acq', 'opex', 'depn', 'interest', 'tax', 'fees', 'divs', 'treasury'];
+export const ACCT = { cash: 'Cash', ar: 'Accounts receivable', inv: 'Inventory', ppe: 'Equipment and fleet (net)', acq: 'Acquired business', ap: 'Accounts payable', dep: 'Customer deposits', debt: 'Bank and other debt', equity: 'Contributed equity', revenue: 'Sales', cogs: 'Direct costs', payroll: 'Payroll', rent: 'Rent', freight: 'Freight', opex: 'Operating costs', depn: 'Depreciation', interest: 'Interest', tax: 'Income tax', fees: 'Fees and losses', divs: 'Dividends paid', treasury: 'Shares bought back' };
+export const ASSET_KEYS = ['cash', 'ar', 'inv', 'ppe', 'acq'];
 const clone = o => JSON.parse(JSON.stringify(o));
 
 export function post(s, t) {
@@ -35,22 +37,23 @@ export function post(s, t) {
   for (const l of t.lines) { const d = (l.dr || 0) - (l.cr || 0); s.bal[l.a] = (s.bal[l.a] || 0) + (DEBIT.includes(l.a) ? d : -d); }
   s.txns.push(t);
 }
-export const profit = s => s.bal.revenue - s.bal.cogs - s.bal.payroll - s.bal.rent - s.bal.freight;
-export const assets = s => s.bal.cash + s.bal.ar + s.bal.inv;
-export const liabilities = s => s.bal.ap + s.bal.dep;
-export const claims = s => liabilities(s) + s.bal.equity + profit(s);
+const EXP = ['cogs', 'payroll', 'rent', 'freight', 'opex', 'depn', 'interest', 'tax', 'fees'];
+export const profit = s => EXP.reduce((a, k) => a - (s.bal[k] || 0), s.bal.revenue);
+export const assets = s => ASSET_KEYS.reduce((a, k) => a + (s.bal[k] || 0), 0);
+export const liabilities = s => s.bal.ap + s.bal.dep + (s.bal.debt || 0);
+export const claims = s => liabilities(s) + s.bal.equity + profit(s) - (s.bal.divs || 0) - (s.bal.treasury || 0);
 
 export function init() {
   return {
     v: 2, day: 0, chapter: 1,
-    bal: { cash: 0, ar: 0, inv: 0, ap: 0, dep: 0, equity: 0, revenue: 0, cogs: 0, payroll: 0, rent: 0, freight: 0 },
+    bal: { cash: 0, ar: 0, inv: 0, ppe: 0, acq: 0, ap: 0, dep: 0, debt: 0, equity: 0, revenue: 0, cogs: 0, payroll: 0, rent: 0, freight: 0, opex: 0, depn: 0, interest: 0, tax: 0, fees: 0, divs: 0, treasury: 0 },
     txns: [], kits: 0, crates: 0, applied: [], invoices: [], unpaid: [], holders: [],
     schedule: [
       { id: 'ev-pay14', day: CH1.payDay, dir: 'out', amt: CH1.payroll, label: 'Payroll', acct: 'payroll', status: 'due', ch: 1 },
       { id: 'ev-rent21', day: CH1.rentDay, dir: 'out', amt: CH1.rent, label: 'Workshop rent', acct: 'rent', status: 'due', ch: 1 },
     ],
     flags: { capital: false, bought: false, built: false, shipped: false, collected: false },
-    checks: {}, ex: {}, c2: { started: false, opt: null, done: false },
+    checks: {}, ex: {}, c2: { started: false, opt: null, done: false }, co: null, cx: {}, bv: { attempts: [] },
   };
 }
 
@@ -207,10 +210,11 @@ export function reduce(s0, act) {
     }
     case 'exSubmit': {
       const ex = EXERCISES[act.ex];
-      if (!ex || ex.stage !== 'independent') { err = 'Unknown project.'; break; }
+      if (!ex || ex.stage === 'guided') { err = 'Unknown project.'; break; }
       if (!ex.variants.some(v => v.id === act.variant)) { err = 'Unknown variant.'; break; }
       const g = gradeIndependent(ex, act.variant, act.answers || {});
-      const rec = (s.ex[act.ex] ??= { stage: 'independent', attempts: [] });
+      const rec = (s.ex[act.ex] ??= { stage: ex.stage, attempts: [] });
+      if (ex.stage === 'transfer' && act.mode === 'guided') { err = 'Transfer projects have no guided retry.'; break; }
       rec.attempts.push({ variant: act.variant, mode: act.mode === 'guided' ? 'guided' : 'independent', score: g.score, rows: g.rows });
       if (act.mode !== 'guided' && rec.first == null) rec.first = g.score;
       rec.best = Math.max(rec.best ?? 0, act.mode === 'guided' ? 0 : g.score);
@@ -224,6 +228,31 @@ export function reduce(s0, act) {
       if (!ORDER_OPTIONS[act.opt]) { err = 'Unknown option.'; break; }
       info = settleTo(s, CH2.signDay); if (info.stop) break;
       s.c2.opt = act.opt; signOrder(s, act.opt); break;
+    }
+    case 'startChapter': {
+      const n = act.n;
+      if (!(n >= 3 && n <= 10) || beat(s) !== 'done' + (n - 1)) { err = 'Finish the previous chapter first.'; break; }
+      s.chapter = n; if (n === 3) { s.co = coInit(); s.day += 14; }
+      break;
+    }
+    case 'decide': {
+      const n = s.chapter, D = DECISIONS[n];
+      if (!D || beat(s) !== `c${n}:decide`) { err = 'There is no decision to make right now.'; break; }
+      if (!D.options[act.opt]) { err = 'Unknown option.'; break; }
+      const board = decisionBoard(s, n), p = board.find(x => x.opt === act.opt);
+      if (!p.feasible) { err = 'That option cannot be funded or does not cover the gap. Pick another.'; break; }
+      D.apply(s, act.opt, p);
+      if (n < 10) postQuarter(s, `Chapter ${n}`);
+      s.cx[n] = { opt: act.opt, objective: p.objective, feasibility: p.feasibility, robustness: p.robustness, total: p.total };
+      info.preview = p; break;
+    }
+    case 'bvSubmit': {
+      if (!boardOpen(s)) { err = 'The Board Vote opens after Chapter 10, or once every skill has its guided stage.'; break; }
+      const form = nextForm(s.bv.attempts.length);
+      if (act.form !== form) { err = 'Unexpected form.'; break; }
+      const g = gradeBoard(form, act.answers || {});
+      s.bv.attempts.push({ form, score: g.score, part1: g.part1, part2: g.part2, rows: g.rows });
+      s.bv.best = Math.max(s.bv.best ?? 0, g.score); info.grade = g; break;
     }
     default: err = 'Unknown action';
   }
@@ -240,6 +269,14 @@ export function beat(s) {
     if (s.day < CH1.payDay) return 'payroll'; if (!ok('where')) return 'where';
     if (s.day < CH1.rentDay) return 'rent'; if (!f.collected) return 'collect'; if (!ok('late')) return 'late';
     if (!exd('g1-first-cycle')) return 'g1'; return 'done1';
+  }
+  if (s.chapter >= 3) {
+    const n = s.chapter;
+    for (const ex of exercisesFor(n)) if (!exd(ex.id)) return `c${n}:${ex.id}`;
+    if (!s.cx[n]) return `c${n}:decide`;
+    if (s.unpaid.length) return `c${n}:stuck`;
+    if (!ok('c' + n)) return `c${n}:check`;
+    return 'done' + n;
   }
   if (!exd('g2-liquidity')) return 'c2g2a';
   if (!exd('g2-proforma')) return 'c2g2b';
@@ -283,14 +320,22 @@ export function readiness(s) {
   for (const [exId, rec] of Object.entries(s.ex)) {
     const ex = EXERCISES[exId]; if (!ex || !rec.done) continue;
     if (ex.stage === 'guided') map[ex.cluster].guided = true;
-    if (ex.stage === 'independent' && (rec.best ?? 0) >= 70) map[ex.cluster].independent = true;
+    if (ex.stage !== 'guided' && (rec.best ?? 0) >= 70) map[ex.cluster][ex.stage] = true;
   }
   const done = Object.values(map).reduce((a, m) => a + STAGES.filter(k => m[k]).length, 0);
   return { map, done, total: CLUSTERS.length * STAGES.length };
 }
+export function boardOpen(s) {
+  if (beat(s) === 'done10') return true;
+  const r = readiness(s); return Object.values(r.map).every(m => m.guided);
+}
+/** Founder wealth: the realized exit, or the stake at Chapter 10's base DCF. */
+export const wealth = s => s.co?.exit?.you ?? null;
 export function score(actions) {
   const { s, error } = replay(actions);
-  const outcomes = { 1: ch1Outcome(s), 2: s.c2.opt && beat(s) === 'done2' ? ch2Outcome(s, stateBeforeOrder(actions)) : null };
+  const b = beat(s);
+  const outcomes = { 1: ch1Outcome(s), 2: s.c2.opt && (b === 'done2' || s.chapter > 2) ? ch2Outcome(s, stateBeforeOrder(actions)) : null };
+  for (let n = 3; n <= 10; n++) outcomes[n] = s.cx[n] && (s.chapter > n || b === 'done' + n) ? s.cx[n].total : null;
   let learning = 0;
   for (const [exId, rec] of Object.entries(s.ex)) {
     const ex = EXERCISES[exId]; if (!ex || !rec.done) continue;
@@ -299,6 +344,7 @@ export function score(actions) {
   }
   for (const c of Object.values(s.checks)) if (c.first) learning += 5;
   const out = Object.values(outcomes).filter(x => x != null).reduce((a, b) => a + b, 0);
-  const done = [beat(s) === 'done1' || s.chapter > 1, beat(s) === 'done2'].filter(Boolean).length;
-  return { error, chapter: s.chapter, chaptersDone: done, outcomes, learning: Math.round(learning), total: Math.round(out + learning), readiness: readiness(s), cash: s.bal.cash, day: s.day };
+  const done = Object.values(outcomes).filter(x => x != null).length;
+  const final = s.bv.best ?? null;
+  return { error, chapter: s.chapter, chaptersDone: done, outcomes, learning: Math.round(learning), final, total: Math.round(out + learning + (final ?? 0)), readiness: readiness(s), cash: s.bal.cash, day: s.day, wealth: wealth(s) };
 }
